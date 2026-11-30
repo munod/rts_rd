@@ -1,0 +1,501 @@
+extends Node2D
+class_name Unit
+## Unidade genérica. Desenha placeholder procedural (M8 substitui por sprites).
+
+signal died(unit: Node)
+
+enum S { IDLE, MOVE, ATTACK_MOVE, ATTACK, HARVEST, RETURN, DEAD }
+
+const SEPARATION_RADIUS := 11.0
+
+var def: UnitDef
+var owner_id := 0
+var hp := 100.0
+var state: int = S.IDLE
+
+var path: PackedVector2Array = PackedVector2Array()
+var path_index := 0
+var move_target := Vector2.ZERO
+var attack_target: Node2D = null
+var home_pos := Vector2.ZERO
+
+# harvest
+var cargo := 0
+var cargo_kind := 0
+var harvest_cell := Vector2i(-1, -1)
+var dock: Node2D = null
+
+var fire_cooldown := 0.0
+var acquire_timer := 0.0
+var selected := false
+var stuck_timer := 0.0
+var facing := 1.0
+var _harvest_idle_timer := 0.0
+var _harvest_acc := 0.0
+var _deposit_timer := 0.0
+
+var world = null
+var game = null
+
+var _last_pos := Vector2.ZERO
+var _wander := Vector2.ZERO
+
+
+static func create(unit_id: String, pid: int, p_world, p_game) -> Unit:
+	var u := Unit.new()
+	u.def = p_game.unit_def(unit_id)
+	u.owner_id = pid
+	u.hp = u.def.max_hp
+	u.world = p_world
+	u.game = p_game
+	u.position = Vector2.ZERO
+	u.home_pos = u.position
+	return u
+
+
+func _ready() -> void:
+	_last_pos = position
+	z_index = 10
+	queue_redraw()
+
+
+func is_unit() -> bool:
+	return true
+
+
+func is_building() -> bool:
+	return false
+
+
+func radius() -> float:
+	return 7.0 if def.is_infantry else 11.0
+
+
+func set_selected(v: bool) -> void:
+	if selected == v:
+		return
+	selected = v
+	queue_redraw()
+
+
+func alive() -> bool:
+	return state != S.DEAD
+
+
+func faction_color() -> Color:
+	return Color("#3D7BD6") if game.player_faction(owner_id) == "allied" else Color("#C63A32")
+
+
+func sel_color() -> Color:
+	return Color("#5FE8FF") if owner_id == 0 else Color("#FFC24D")
+
+
+# ---------------------------------------------------------------------------
+# Ordenas
+# ---------------------------------------------------------------------------
+func order_move(pos: Vector2) -> void:
+	if not alive():
+		return
+	attack_target = null
+	state = S.MOVE
+	move_target = pos
+	set_path_to(pos)
+	stuck_timer = 0.0
+
+
+func order_attack_move(pos: Vector2) -> void:
+	if not alive():
+		return
+	state = S.ATTACK_MOVE
+	attack_target = null
+	move_target = pos
+	set_path_to(pos)
+	stuck_timer = 0.0
+
+
+func order_attack(target: Node2D) -> void:
+	if not alive():
+		return
+	attack_target = target
+	state = S.ATTACK
+	stuck_timer = 0.0
+
+
+func order_stop() -> void:
+	if not alive():
+		return
+	attack_target = null
+	path = PackedVector2Array()
+	state = S.IDLE
+
+
+func set_path_to(pos: Vector2) -> void:
+	if world == null:
+		return
+	var p: PackedVector2Array = world.grid.find_path(world.grid.cell_of(position), world.grid.cell_of(pos))
+	if p.is_empty():
+		path = PackedVector2Array()
+		path_index = 0
+		move_target = pos
+		return
+	path = p
+	path_index = 0
+
+
+# ---------------------------------------------------------------------------
+# Loop principal
+# ---------------------------------------------------------------------------
+func _physics_process(delta: float) -> void:
+	if state == S.DEAD:
+		return
+	fire_cooldown = maxf(0.0, fire_cooldown - delta)
+	acquire_timer -= delta
+
+	match state:
+		S.HARVEST:
+			_harvest_tick(delta)
+		S.RETURN:
+			_return_tick(delta)
+		S.IDLE:
+			if def.harvests:
+				_harvest_idle_timer += delta
+				if _harvest_idle_timer > 0.5:
+					_harvest_idle_timer = 0.0
+					start_harvest()
+			_move_tick(delta)
+			_combat_tick(delta)
+		_:
+			_move_tick(delta)
+			_combat_tick(delta)
+
+	_apply_separation(delta)
+
+
+func _move_tick(delta: float) -> void:
+	if path.is_empty() or path_index >= path.size():
+		if state == S.ATTACK_MOVE:
+			# chegou ao destino: vira guarda
+			state = S.IDLE
+		return
+
+	var goal := path[path_index]
+	var to := goal - position
+	var dist := to.length()
+	var step := def.speed * Grid.CELL * delta
+
+	if dist <= step:
+		position = goal
+		path_index += 1
+		if path_index >= path.size():
+			if state == S.MOVE:
+				state = S.IDLE
+				home_pos = position
+			queue_redraw()
+	else:
+		position += to / dist * step
+		facing = signf(to.x) if absf(to.x) > 0.5 else facing
+
+	# detecção de "preso"
+	if (position - _last_pos).length() > 0.4:
+		_last_pos = position
+		stuck_timer = 0.0
+	else:
+		stuck_timer += delta
+		if stuck_timer > 2.0 and path.size() > 0:
+			# recalcula uma vez; se falhar, para
+			stuck_timer = 0.0
+			var target := path[path.size() - 1]
+			path = PackedVector2Array()
+			set_path_to(target)
+
+	queue_redraw()
+
+
+func _combat_tick(delta: float) -> void:
+	# Alvo inválido? limpa
+	if attack_target != null and not is_instance_valid(attack_target):
+		attack_target = null
+	if attack_target != null and attack_target.has_method("alive") and not attack_target.alive():
+		attack_target = null
+
+	if attack_target == null and def.can_attack:
+		if acquire_timer <= 0.0:
+			acquire_timer = 0.35
+			attack_target = world.acquire_target(self)
+		if attack_target == null:
+			return
+
+	if not def.can_attack or attack_target == null:
+		return
+
+	var dist := position.distance_to(attack_target.position)
+	var reach := def.attack_range * Grid.CELL + radius() + _target_radius()
+
+	if dist > reach:
+		# persegue
+		if path.is_empty() or path_index >= path.size() or randf() < 0.02:
+			set_path_to(attack_target.position)
+		return
+
+	# em alcance: para de andar e atira
+	if state == S.ATTACK_MOVE or state == S.MOVE:
+		if dist <= reach and not attack_target.has_method("is_building"):
+			path = PackedVector2Array()
+			state = S.ATTACK if attack_target != null else state
+
+	if fire_cooldown <= 0.0:
+		fire_cooldown = def.cooldown
+		world.perform_attack(self, attack_target, def.weapon, def.damage, 0.0)
+
+
+func _target_radius() -> float:
+	if attack_target != null and attack_target.has_method("radius"):
+		return attack_target.radius()
+	return 10.0
+
+
+# ---------------------------------------------------------------------------
+# Separação entre unidades (GDD 05 §2.2)
+# ---------------------------------------------------------------------------
+func _apply_separation(_delta: float) -> void:
+	if world == null:
+		return
+	var push := Vector2.ZERO
+	var me_r := radius()
+	for other in world.neighbor_units(position, SEPARATION_RADIUS * 2.0):
+		if other == self or not other.alive():
+			continue
+		var d := position.distance_to(other.position)
+		var min_d = me_r + other.radius()
+		if d >= min_d:
+			continue
+		if d < 0.001:
+			push += Vector2.RIGHT * (min_d * 0.5)
+		else:
+			push += (position - other.position).normalized() * (min_d - d) * 0.5
+	if push != Vector2.ZERO:
+		var np := position + push
+		if world.grid.is_walkable(world.grid.cell_of(np)):
+			position = np
+		queue_redraw()
+
+
+# ---------------------------------------------------------------------------
+# Dano
+# ---------------------------------------------------------------------------
+func take_damage(amount: float, weapon: String, attacker: Node2D) -> void:
+	if not alive():
+		return
+	var mult := Content.multiplier(weapon, def.armor)
+	if OS.get_environment("RTS_DEBUG") == "1":
+		var who := "null"
+		if attacker != null and attacker.has_method("is_unit"):
+			who = "%s(dono %d)" % [attacker.def.id, attacker.owner_id]
+		print("[DANO] %s(dono %d) <- '%s' dmg=%.1f x%.2f alvo=%s alvoEstado=%d" % [
+			def.id, owner_id, weapon, amount, mult, who, state])
+	# kill instantâneo de infantaria (cão/comandão)
+	if def.is_infantry and attacker != null and attacker.has_method("one_hit_infantry") and attacker.one_hit_infantry():
+		if def.kind == "infantry":
+			_die()
+			return
+	hp -= amount * mult
+	queue_redraw()
+	if hp <= 0.0:
+		if OS.get_environment("RTS_DEBUG") == "1":
+			var who := "?"
+			if attacker != null and attacker.has_method("is_unit"):
+				who = "%s(dono %d)" % [attacker.def.id, attacker.owner_id]
+			print("[DANO] %s(dono %d) morre de '%s' dano=%.1f mult=%.2f atacante=%s" % [
+				def.id, owner_id, weapon, amount, mult, who])
+		_die()
+		return
+	# retaliação básica: ataca quem bateu se estiver armada
+	if def.can_attack and attack_target == null and state != S.HARVEST and state != S.RETURN:
+		if attacker is Node2D and attacker.has_method("alive") and attacker.alive():
+			attack_target = attacker
+			state = S.ATTACK
+
+
+func one_hit_infantry() -> bool:
+	return def != null and def.anti_infantry_onehit
+
+
+func _die() -> void:
+	state = S.DEAD
+	world.on_unit_died(self)
+	died.emit(self)
+	if selected:
+		game.set_selection([])
+	queue_free()
+
+
+# ---------------------------------------------------------------------------
+# Combate: utilitários
+# ---------------------------------------------------------------------------
+func is_vehicle() -> bool:
+	return def != null and def.kind == "vehicle"
+
+
+# ---------------------------------------------------------------------------
+# Economia do coletor (GDD 03 §3)
+# ---------------------------------------------------------------------------
+func start_harvest() -> void:
+	if not def.harvests or not alive():
+		return
+	if dock == null or not is_instance_valid(dock) or not dock.alive():
+		dock = world.find_dock(owner_id, position)
+		if dock == null:
+			state = S.IDLE
+			return
+	if cargo >= def.carry_capacity:
+		_begin_return()
+		return
+	if harvest_cell.x < 0 or world.grid.resource_amount_at(harvest_cell) <= 0:
+		harvest_cell = world.best_resource_cell(position)
+		if harvest_cell.x < 0:
+			if cargo > 0:
+				_begin_return()
+			else:
+				state = S.IDLE
+			return
+		state = S.HARVEST
+		set_path_to(world.grid.center(harvest_cell))
+		return
+	state = S.HARVEST
+
+
+func _harvest_tick(delta: float) -> void:
+	if cargo >= def.carry_capacity:
+		_begin_return()
+		return
+	if harvest_cell.x < 0 or world.grid.resource_amount_at(harvest_cell) <= 0:
+		var next = world.best_resource_cell(position)
+		if next.x < 0:
+			if cargo > 0:
+				_begin_return()
+			else:
+				state = S.IDLE
+			return
+		harvest_cell = next
+		set_path_to(world.grid.center(harvest_cell))
+		return
+
+	var cell_center = world.grid.center(harvest_cell)
+	if position.distance_to(cell_center) > Grid.CELL * 0.75:
+		if path.is_empty() or path_index >= path.size():
+			set_path_to(cell_center)
+		_move_tick(delta)
+		return
+
+	# colhendo
+	var cell_resource = world.grid.resource_at(harvest_cell)
+	if cargo_kind == 0:
+		cargo_kind = cell_resource
+	elif cargo_kind != cell_resource:
+		_begin_return()
+		return
+	_harvest_acc += def.harvest_rate * delta
+	var want := int(_harvest_acc)
+	if want > 0:
+		_harvest_acc -= float(want)
+		var taken = world.grid.take_resource(harvest_cell, want)
+		cargo += taken
+		if taken > 0:
+			world.queue_ore_redraw()
+	queue_redraw()
+
+
+func _begin_return() -> void:
+	if dock == null or not is_instance_valid(dock) or not dock.alive():
+		dock = world.find_dock(owner_id, position)
+		if dock == null:
+			state = S.IDLE
+			return
+	state = S.RETURN
+	set_path_to(dock.dock_position())
+
+
+func _return_tick(delta: float) -> void:
+	if dock == null or not is_instance_valid(dock) or not dock.alive():
+		dock = world.find_dock(owner_id, position)
+		if dock == null:
+			state = S.IDLE
+			return
+	if cargo <= 0:
+		state = S.IDLE
+		return
+
+	var target = dock.dock_position()
+	# tolerância de acostagem: chega se estiver encostado no prédio
+	var docked: bool = dock.rect_px().grow(float(Grid.CELL)).has_point(position)
+	if not docked and position.distance_to(target) > Grid.CELL * 1.6:
+		if path.is_empty() or path_index >= path.size():
+			set_path_to(target)
+		_move_tick(delta)
+		_deposit_timer = 0.0
+		return
+
+	_deposit_timer += delta
+	if _deposit_timer < 0.25:
+		return
+	_deposit_timer = 0.0
+	# deposita um lote (GDD 03 §2: minério = 1 cr/unid, gem = 2 cr/unid)
+	var batch: int = mini(cargo, 250)
+	var value_per_unit := 2 if cargo_kind == 2 else 1
+	cargo -= batch
+	game.add_credits(owner_id, batch * value_per_unit)
+	queue_redraw()
+	if cargo <= 0:
+		cargo_kind = 0
+		state = S.IDLE
+
+
+# ---------------------------------------------------------------------------
+# Desenho (placeholder — M8 troca por sprite)
+# ---------------------------------------------------------------------------
+func _draw() -> void:
+	if state == S.DEAD:
+		return
+	# inimigos fora da visão não são desenhados (GDD 05 §5)
+	if world != null and not world.is_visible_to_player(self):
+		return
+	var col := faction_color()
+	var r := radius()
+
+	# corpo
+	if def.is_infantry:
+		draw_circle(Vector2.ZERO, r, col)
+		draw_arc(Vector2.ZERO, r, 0, TAU, 12, Color(0, 0, 0, 0.65), 1.5, true)
+		if def.kind == "special" or def.role == "support":
+			draw_circle(Vector2.ZERO, 2.0, Color.WHITE)
+		if def.anti_infantry_onehit:
+			draw_circle(Vector2.ZERO, 3.0, Color("#E8E8E8"))
+	else:
+		var w := r * 2.0
+		var h := r * 1.5
+		draw_rect(Rect2(-w * 0.5, -h * 0.5, w, h), col, true)
+		draw_rect(Rect2(-w * 0.5, -h * 0.5, w, h), Color(0, 0, 0, 0.7), false, 1.5)
+		# torre apontando para frente
+		var turret_dir := Vector2(facing, 0)
+		if attack_target != null and is_instance_valid(attack_target):
+			turret_dir = (attack_target.position - position).normalized()
+		draw_line(Vector2.ZERO, turret_dir * r * 1.1, Color(0, 0, 0, 0.75), 3.0)
+		draw_circle(Vector2.ZERO, r * 0.42, Color(col).lightened(0.18))
+
+	# seleção
+	if selected:
+		draw_arc(Vector2.ZERO, r + 3.0, 0, TAU, 20, sel_color(), 1.5, true)
+
+	# barra de vida
+	if hp < def.max_hp or selected:
+		var w := maxf(r * 2.0, 16.0)
+		var y := -r - 7.0
+		draw_rect(Rect2(-w * 0.5, y, w, 3.0), Color(0, 0, 0, 0.6), true)
+		var ratio := clampf(hp / def.max_hp, 0.0, 1.0)
+		var hcol := Color("#4CAF50") if ratio > 0.5 else (Color("#FFC107") if ratio > 0.25 else Color("#F44336"))
+		draw_rect(Rect2(-w * 0.5, y, w * ratio, 3.0), hcol, true)
+
+	# carga do coletor
+	if def.harvests and cargo > 0:
+		var ratio := clampf(float(cargo) / float(def.carry_capacity), 0.0, 1.0)
+		draw_rect(Rect2(-8, r + 3, 16 * ratio, 3.0), Color("#C9A227"), true)

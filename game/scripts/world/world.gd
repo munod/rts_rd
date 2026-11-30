@@ -1,0 +1,598 @@
+extends Node2D
+class_name World
+## Mundo: gera o mapa, mantém unidades/prédios/recursos e sistemas globais
+## (combate, busca de alvo, colisão espacial, fog de visão).
+
+const W := 128
+const H := 96
+
+var grid := Grid.new()
+var units: Array = []
+var buildings: Array = []
+var effects: Array = []
+
+var terrain_sprite: Sprite2D = Sprite2D.new()
+var ore_layer := OreLayer.new()
+var ghost := GhostLayer.new()
+
+var game = null
+var rng := RandomNumberGenerator.new()
+
+var ore_redraw_timer := 0.0
+var vis_timer := 0.0
+var visible_enemies: Array = []
+var regen_timer := 0.0
+
+var _bucket_stamp := -1
+var _buckets: Dictionary = {}
+
+const COLORS := {
+	"grass_a": Color("#3E5C3A"),
+	"grass_b": Color("#557A4A"),
+	"grass_c": Color("#486B41"),
+	"dirt": Color("#8A6A45"),
+	"road": Color("#5A5348"),
+	"rock": Color("#6B6B6B"),
+	"rock_dark": Color("#4E4E4E"),
+	"shadow": Color("#33452F"),
+}
+
+
+func _ready() -> void:
+	rng.seed = 20261130
+	add_child(terrain_sprite)
+	terrain_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	terrain_sprite.centered = false
+	add_child(ore_layer)
+	ore_layer.world = self
+	ore_layer.z_index = 20
+	add_child(ghost)
+	ghost.world = self
+	ghost.z_index = 30
+	z_index = 0
+
+
+# ---------------------------------------------------------------------------
+# Geração do mapa (GDD 09 §2 / 05 §1)
+# ---------------------------------------------------------------------------
+func generate() -> void:
+	grid.setup(W, H)
+
+	var img := Image.create(W, H, false, Image.FORMAT_RGB8)
+	var base_fields := [
+		{"c": Vector2i(8, 68), "r": 5, "kind": 1},
+		{"c": Vector2i(119, 27), "r": 5, "kind": 1},
+		{"c": Vector2i(26, 22), "r": 4, "kind": 1},
+		{"c": Vector2i(102, 74), "r": 4, "kind": 1},
+		{"c": Vector2i(60, 46), "r": 2, "kind": 2},
+		{"c": Vector2i(68, 50), "r": 2, "kind": 2},
+	]
+
+	var base_centers := [Vector2i(15, 77), Vector2i(112, 15)]
+
+	# 1. terreno base
+	for y in H:
+		for x in W:
+			var n := absi(hash(Vector2i(x, y))) % 100
+			var c: Color
+			if n < 40:
+				c = COLORS["grass_a"]
+			elif n < 70:
+				c = COLORS["grass_b"]
+			else:
+				c = COLORS["grass_c"]
+			img.set_pixel(x, y, c)
+
+	# 2. estradas em cruz
+	for x in W:
+		for y in [48, 49, 50]:
+			img.set_pixel(x, y, COLORS["road"])
+	for y in H:
+		for x in [64, 65, 66]:
+			img.set_pixel(x, y, COLORS["road"])
+	for i in range(1, W + H):
+		var x2 := i
+		var y2 := int(i * 0.35)
+		if x2 < W and y2 < H:
+			img.set_pixel(x2, y2, COLORS["dirt"])
+	for i in W:
+		for j in H:
+			var cx := grid.idx(i, j)
+			# custo menor na estrada (GDD 05 §1)
+			if (j >= 48 and j <= 50) or (i >= 64 and i <= 66):
+				grid.set_cost(Vector2i(i, j), 0.8)
+
+	# 3. obstáculos (rochas/árvores)
+	for i in 420:
+		var x := rng.randi_range(1, W - 2)
+		var y := rng.randi_range(1, H - 2)
+		var cell := Vector2i(x, y)
+		if _near_any(cell, base_centers, 22):
+			continue
+		if _near_fields(cell, base_fields, 7):
+			continue
+		if not grid.is_walkable(cell):
+			continue
+		var size := rng.randi_range(1, 3)
+		for dx in range(size):
+			for dy in range(size):
+				var c2 := Vector2i(x + dx, y + dy)
+				if not grid.inside(c2) or not grid.is_walkable(c2):
+					continue
+				if _near_any(c2, base_centers, 20) or _near_fields(c2, base_fields, 6):
+					continue
+				grid.set_walkable(c2, false)
+				grid.set_buildable(c2, false)
+				img.set_pixel(c2.x, c2.y, COLORS["rock"] if (dx + dy) % 2 == 0 else COLORS["rock_dark"])
+
+	# 4. obstáculos/bloqueio dos campos de recurso
+	for f in base_fields:
+		var center: Vector2i = f["c"]
+		var radius: int = f["r"]
+		var kind: int = f["kind"]
+		var amount := 400
+		for dy in range(-radius, radius + 1):
+			for dx in range(-radius, radius + 1):
+				var d2 := dx * dx + dy * dy
+				if d2 > radius * radius:
+					continue
+				if rng.randf() < 0.25:
+					continue
+				var c := Vector2i(center.x + dx, center.y + dy)
+				if not grid.inside(c):
+					continue
+				if not grid.is_buildable(c):
+					continue
+				grid.set_resource(c, kind, amount)
+
+	# 5. terreno livre para construção fora dos obstáculos
+	for y in H:
+		for x in W:
+			var c := Vector2i(x, y)
+			grid.set_buildable(c, grid.is_walkable(c) and grid.resource_at(c) == 0)
+
+	var tex := ImageTexture.create_from_image(img)
+	terrain_sprite.texture = tex
+	terrain_sprite.scale = Vector2(Grid.CELL, Grid.CELL)
+	ore_layer.queue_redraw()
+
+
+func _near_any(cell: Vector2i, centers: Array, radius: int) -> bool:
+	for c in centers:
+		if (cell - c).length() < radius:
+			return true
+	return false
+
+
+func _near_fields(cell: Vector2i, fields: Array, radius: int) -> bool:
+	for f in fields:
+		var c: Vector2i = f["c"]
+		if (cell - c).length() < radius:
+			return true
+	return false
+
+
+func world_rect() -> Rect2:
+	return Rect2(0, 0, W * Grid.CELL, H * Grid.CELL)
+
+
+# ---------------------------------------------------------------------------
+# Spawn
+# ---------------------------------------------------------------------------
+func spawn_unit(unit_id: String, pid: int, cell: Vector2i, silent := false) -> Unit:
+	if not grid.is_walkable(cell):
+		cell = grid.nearest_walkable(cell, 6)
+		if cell.x < 0:
+			return null
+	var u := Unit.create(unit_id, pid, self, game)
+	add_child(u)
+	u.position = grid.center(cell)
+	u.home_pos = u.position
+	units.append(u)
+	if not silent and pid == 0:
+		game.notify("Unidade pronta: " + u.def.display_name, "ok")
+	return u
+
+
+func spawn_building(building_id: String, pid: int, origin: Vector2i, complete: bool) -> Building:
+	var b := Building.create(building_id, pid, origin, self, game)
+	add_child(b)
+	buildings.append(b)
+	_mark_occupied(b)
+	if complete:
+		b.state = Building.S.ATIVO
+		b.hp = b.def.max_hp
+	game.building_ready.emit(pid, building_id)
+	return b
+
+
+func can_place(building_id: String, origin: Vector2i, pid: int = 0) -> bool:
+	var d = game.building_def(building_id)
+	if d == null:
+		return false
+	var cells := _rect_cells(origin, d.size)
+	for c in cells:
+		if not grid.inside(c):
+			return false
+		if not grid.is_buildable(c):
+			return false
+		if not grid.is_walkable(c):
+			return false
+	# build radius: ≤1 célula de prédio próprio (GDD 05 §3.2)
+	for c in _rect_cells(origin - Vector2i.ONE, d.size + Vector2i(2, 2)):
+		if not grid.inside(c):
+			continue
+		# prédios próprios NÃO são andáveis — checar só o dono
+		if grid.occupier[grid.idx(c.x, c.y)] == pid:
+			return true
+	return false
+
+
+func placement_reason(origin: Vector2i, pid: int) -> String:
+	var d = game.building_def(ghost.id)
+	if d == null:
+		return "desconhecido"
+	for c in _rect_cells(origin, d.size):
+		if not grid.inside(c):
+			return "Fora do mapa"
+		if grid.occupier[grid.idx(c.x, c.y)] != -1:
+			return "Bloqueado por construção"
+		if grid.resource_at(c) != 0:
+			return "Bloqueado por recurso"
+		if not grid.is_walkable(c):
+			return "Bloqueado por terreno"
+	# build radius
+	for c in _rect_cells(origin - Vector2i.ONE, d.size + Vector2i(2, 2)):
+		if not grid.inside(c):
+			continue
+		if grid.occupier[grid.idx(c.x, c.y)] == pid:
+			return ""
+	return "Fora do alcance de construção"
+
+
+func _rect_cells(origin: Vector2i, size: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for x in range(size.x):
+		for y in range(size.y):
+			out.append(Vector2i(origin.x + x, origin.y + y))
+	return out
+
+
+func _mark_occupied(b: Building) -> void:
+	for c in b.cells():
+		grid.set_walkable(c, false)
+		grid.set_buildable(c, false)
+		grid.occupier[grid.idx(c.x, c.y)] = b.owner_id
+
+
+func _clear_occupied(b: Building) -> void:
+	for c in b.cells():
+		grid.set_walkable(c, true)
+		grid.set_buildable(c, grid.resource_at(c) == 0)
+		grid.occupier[grid.idx(c.x, c.y)] = -1
+
+
+func buildings_of(pid: int) -> Array:
+	var out := []
+	for b in buildings:
+		if is_instance_valid(b) and b.owner_id == pid:
+			out.append(b)
+	return out
+
+
+func units_of(pid: int) -> Array:
+	var out := []
+	for u in units:
+		if is_instance_valid(u) and u.owner_id == pid:
+			out.append(u)
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Consulta espacial (buckets)
+# ---------------------------------------------------------------------------
+func _rebuild_buckets() -> void:
+	var stamp := Time.get_ticks_msec()
+	if stamp == _bucket_stamp:
+		return
+	_bucket_stamp = stamp
+	_buckets.clear()
+	for u in units:
+		if not is_instance_valid(u):
+			continue
+		var key := _bucket_key(u.position)
+		if not _buckets.has(key):
+			_buckets[key] = []
+		_buckets[key].append(u)
+
+
+func _bucket_key(pos: Vector2) -> Vector2i:
+	return Vector2i(int(pos.x) / 64, int(pos.y) / 64)
+
+
+func neighbor_units(pos: Vector2, radius: float) -> Array:
+	_rebuild_buckets()
+	var out := []
+	var center := _bucket_key(pos)
+	var span := int(ceil(radius / 64.0)) + 1
+	for dx in range(-span, span + 1):
+		for dy in range(-span, span + 1):
+			var key := Vector2i(center.x + dx, center.y + dy)
+			var bucket = _buckets.get(key)
+			if bucket == null:
+				continue
+			for u in bucket:
+				if is_instance_valid(u) and u.position.distance_to(pos) <= radius + u.radius():
+					out.append(u)
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Visão (GDD 05 §5 — escopo reduzido do MVP)
+# ---------------------------------------------------------------------------
+func _process(delta: float) -> void:
+	vis_timer -= delta
+	if vis_timer <= 0.0:
+		vis_timer = 0.25
+		_refresh_visibility()
+
+	ore_redraw_timer -= delta
+	if ore_redraw_timer <= 0.0:
+		ore_redraw_timer = 0.4
+		ore_layer.queue_redraw()
+
+	regen_timer += delta
+	if regen_timer >= 1.0:
+		regen_timer = 0.0
+		grid.regen_resources(2)
+
+	_update_effects(delta)
+
+
+func _refresh_visibility() -> void:
+	visible_enemies.clear()
+	var sources := []
+	for u in units:
+		if is_instance_valid(u) and u.owner_id == 0:
+			sources.append(u)
+	for b in buildings:
+		if is_instance_valid(b) and b.owner_id == 0 and b.is_active():
+			sources.append(b)
+	for e in units:
+		if not is_instance_valid(e) or e.owner_id == 0:
+			continue
+		var seen := false
+		for s in sources:
+			var reach: float = s.def.sight * Grid.CELL + radius_of(s) + radius_of(e) + 4.0
+			if s.position.distance_to(e.position) <= reach:
+				seen = true
+				break
+		if seen:
+			visible_enemies.append(e)
+	for b in buildings:
+		if not is_instance_valid(b) or b.owner_id == 0:
+			continue
+		var seen2 := false
+		for s in sources:
+			var reach2: float = s.def.sight * Grid.CELL + radius_of(s) + radius_of(b) + 4.0
+			if s.position.distance_to(b.position) <= reach2:
+				seen2 = true
+				break
+		if seen2:
+			visible_enemies.append(b)
+
+
+func radius_of(e) -> float:
+	return e.radius() if e.has_method("radius") else 8.0
+
+
+func is_visible_to_player(e) -> bool:
+	if e.owner_id == 0:
+		return true
+	return visible_enemies.has(e)
+
+
+# ---------------------------------------------------------------------------
+# Combate
+# ---------------------------------------------------------------------------
+## Escolhe alvo com prioridade de ameaça (GDD 07 §4 / 05 §4.1).
+func acquire_target(entity) -> Node2D:
+	if entity == null:
+		return null
+	var reach: float = entity.def.sight * Grid.CELL + radius_of(entity) + 16.0
+	var best: Node2D = null
+	var best_score := -1.0
+	var pid: int = entity.owner_id
+
+	var candidates := []
+	for u in units:
+		if not is_instance_valid(u) or u.owner_id == pid or not u.alive():
+			continue
+		candidates.append(u)
+	for b in buildings:
+		if not is_instance_valid(b) or b.owner_id == pid or not b.alive():
+			continue
+		candidates.append(b)
+
+	for c in candidates:
+		var d: float = entity.position.distance_to(c.position)
+		if d > reach:
+			continue
+		var threat := 1.0
+		if c.has_method("is_unit") and c.is_unit():
+			threat = 2.5 if c.def.can_attack else 1.0
+		else:
+			threat = 0.6
+		# prioriza quem causa mais dano por distância
+		var score := threat * 100.0 / maxf(d, 1.0)
+		if c.has_method("is_building") and c.is_building() and c.def.is_defense:
+			if entity.has_method("is_unit") and entity.is_unit():
+				score *= 0.8
+		if score > best_score:
+			best_score = score
+			best = c
+	if best != null and best.owner_id == entity.owner_id \
+			and OS.get_environment("RTS_DEBUG") == "1":
+		print("[BUG-ALVO] %s(dono %d) mirou amigável %s" % [
+			entity.def.id, entity.owner_id, best.def.id])
+	return best
+
+
+## Aplica dano com multiplicadores de armadura, área e efeitos visuais.
+func perform_attack(attacker, target, weapon: String, damage: float, splash: float) -> void:
+	if target == null or not is_instance_valid(target) or not target.alive():
+		return
+	var col := Color("#FFE082") if weapon == "rifle" else Color("#FFCC66")
+	if weapon == "tesla":
+		col = Color("#8ED8FF")
+	elif weapon == "flame":
+		col = Color("#FF7043")
+
+	spawn_fx("tracer", attacker.position, 0.12)
+	if effects.size() > 0:
+		effects[effects.size() - 1]["a"] = attacker.position
+		effects[effects.size() - 1]["b"] = target.position
+		effects[effects.size() - 1]["color"] = col
+
+	target.take_damage(damage, weapon, attacker)
+	spawn_fx("impact", target.position, 0.25)
+
+	if splash > 0.0:
+		var r := splash * Grid.CELL
+		for u in neighbor_units(target.position, r):
+			if u == target or not u.alive():
+				continue
+			u.take_damage(damage * 0.4, weapon, attacker)
+
+
+func find_dock(pid: int, from: Vector2):
+	var best = null
+	var best_d := INF
+	for b in buildings_of(pid):
+		if b.def.id != "refinery" or not b.is_active():
+			continue
+		var d = b.position.distance_to(from)
+		if d < best_d:
+			best_d = d
+			best = b
+	return best
+
+
+## Célula de recurso mais valiosa e próxima (GDD 03 §3.1).
+func best_resource_cell(from: Vector2) -> Vector2i:
+	var origin := grid.cell_of(from)
+	var best := Vector2i(-1, -1)
+	var best_score := -INF
+	for r in range(0, 40):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue
+				var c := Vector2i(origin.x + dx, origin.y + dy)
+				if not grid.inside(c):
+					continue
+				var amount := grid.resource_amount_at(c)
+				if amount <= 0:
+					continue
+				var kind := grid.resource_at(c)
+				var value := amount * (2 if kind == 2 else 1)
+				var score := float(value) / float(maxf(1.0, r * 8.0))
+				if score > best_score:
+					best_score = score
+					best = c
+		if best.x >= 0:
+			return best
+	return best
+
+
+func queue_ore_redraw() -> void:
+	ore_layer.queue_redraw()
+
+
+# --- Vitória (GDD 05 §7) ----------------------------------------------------
+func check_victory() -> void:
+	if game.game_finished:
+		return
+	for pid in [0, 1]:
+		var has_conyard := false
+		var has_production := false
+		for b in buildings_of(pid):
+			if not is_instance_valid(b) or not b.alive():
+				continue
+			if b.def.id == "conyard":
+				has_conyard = true
+			if b.def.id in ["barracks", "warfactory", "kennel"]:
+				has_production = true
+		# derrota: sem QG e sem produção
+		if not has_conyard and not has_production:
+			game.end_game(1 - pid)
+			return
+
+
+func _update_effects(delta: float) -> void:
+	var changed := false
+	for fx in effects:
+		fx["t"] += delta
+		if fx["t"] >= fx["life"]:
+			effects.erase(fx)
+			changed = true
+			continue
+		if fx["kind"] == "boom":
+			continue
+	if changed or not effects.is_empty():
+		queue_redraw()
+
+
+func on_unit_died(unit) -> void:
+	units.erase(unit)
+	spawn_fx("boom", unit.position, 0.45)
+	if OS.get_environment("RTS_DEBUG") == "1":
+		print("[MORTE] %s (dono %d) em %.1f,%.1f hp=%.0f" % [
+			unit.def.id, unit.owner_id, unit.position.x, unit.position.y, unit.hp])
+	if unit.owner_id == 0:
+		game.notify("Unidade perdida: " + unit.def.display_name, "danger")
+	check_victory()
+
+
+func on_building_died(building, sold: bool) -> void:
+	buildings.erase(building)
+	_clear_occupied(building)
+	spawn_fx("crater", building.position, 2.0)
+	if not sold:
+		if building.owner_id == 0:
+			game.notify("Prédio destruído: " + building.def.display_name, "danger")
+	check_victory()
+
+
+func spawn_fx(kind: String, pos: Vector2, life: float) -> void:
+	effects.append({"kind": kind, "pos": pos, "t": 0.0, "life": life, "seed": rng.randf()})
+	queue_redraw()
+
+
+func _draw() -> void:
+	for fx in effects:
+		var p: Vector2 = fx["pos"]
+		var t: float = fx["t"] / fx["life"]
+		match fx["kind"]:
+			"tracer":
+				var a: Vector2 = fx["a"]
+				var b: Vector2 = fx["b"]
+				var col: Color = fx["color"]
+				var c2 := Color(col.r, col.g, col.b, (1.0 - t) * 0.9)
+				draw_line(a, b, c2, 2.0, true)
+			"impact":
+				var r := 6.0 + t * 10.0
+				draw_arc(p, r, 0, TAU, 12, Color(1, 0.75, 0.3, 1.0 - t), 2.0, true)
+			"boom":
+				var r := 4.0 + t * 22.0
+				draw_circle(p, r * (1.0 - t * 0.5), Color(1, 0.55, 0.1, (1.0 - t) * 0.85))
+				draw_circle(p, r * 0.5, Color(1, 0.9, 0.4, (1.0 - t) * 0.9))
+			"crater":
+				var r := 14.0 + t * 30.0
+				draw_circle(p, r, Color(0.2, 0.18, 0.16, (1.0 - t) * 0.6))
+			"spark":
+				var rr := 3.0 + t * 16.0
+				draw_arc(p, rr, 0, TAU, 8, Color(0.6, 0.85, 1.0, 1.0 - t), 1.5, true)
+
+
+# --- placeholder removido (implementado logo abaixo) ------------------------

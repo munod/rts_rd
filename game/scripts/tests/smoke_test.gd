@@ -1,0 +1,231 @@
+extends Node
+class_name SmokeTest
+## Smoke test headless (RTS_SMOKE=1): valida seleção, ordens e construção
+## através do código real do jogo. Imprime PASS/FAIL por etapa e sai com
+## código 0 (tudo OK) ou 1 (alguma falha).
+
+var main = null
+var game = null
+
+var step := 0
+var timer := 0.6
+var retries := 0
+var passed := 0
+var failed := 0
+var _move_target := Vector2.ZERO
+
+var _steps: Array[String] = [
+	"s0_transformada", "s1_select", "s2_move", "s2b_progress",
+	"s3_build", "s4_wait_build", "s5_place", "s6_sell",
+	"s7_victory", "s8_done",
+]
+var _target_world := Vector2.ZERO
+var _start_dist := 0.0
+var _placed_origin := Vector2i(-1, -1)
+
+
+func _process(delta: float) -> void:
+	timer -= delta
+	if timer > 0.0:
+		return
+	timer = 0.5
+	if step >= _steps.size():
+		return
+	var ok: bool = call(_steps[step])
+	if ok:
+		step += 1
+		retries = 0
+	else:
+		retries += 1
+		timer = 1.0
+		if retries > 45:
+			_check(_steps[step] + "_timeout", false, "desistiu após 45 tentativas")
+			step += 1
+			retries = 0
+
+
+func _check(label: String, ok: bool, detail: String = "") -> void:
+	if ok:
+		passed += 1
+		print("[SMOKE] PASS %s %s" % [label, detail])
+	else:
+		failed += 1
+		print("[SMOKE] FAIL %s %s" % [label, detail])
+
+
+func _screen_of(world_pos: Vector2) -> Vector2:
+	return main.world.get_canvas_transform() * world_pos
+
+
+func _motion(screen_pos: Vector2) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = screen_pos
+	ev.global_position = screen_pos
+	Input.parse_input_event(ev)
+
+
+# --- 0: transformada tela ⇄ mundo --------------------------------------------
+func s0_transformada() -> bool:
+	var w := Vector2(17, 78) * Grid.CELL
+	var s := _screen_of(w)
+	var back: Vector2 = main.world.get_canvas_transform().affine_inverse() * s
+	_check("transformada_tela_mundo", back.distance_to(w) < 1.0,
+		"world=%s screen=%s back=%s" % [str(w), str(s), str(back)])
+	return true
+
+
+# --- 1: seleção por banda -----------------------------------------------------
+func s1_select() -> bool:
+	var a := _screen_of(Vector2(8, 68) * Grid.CELL)
+	var b := _screen_of(Vector2(28, 94) * Grid.CELL)
+	main.input_ctl._marquee_select(a, b)
+	var sel: Array = game.selected_units()
+	_check("marquee_seleciona", sel.size() >= 4, "n=%d" % sel.size())
+	return sel.size() >= 4
+
+
+# --- 2: ordem de movimento (botão direito) ------------------------------------
+func s2_move() -> bool:
+	_target_world = Vector2(24, 86) * Grid.CELL
+	main.input_ctl.mouse_override = _target_world
+	_motion(_screen_of(_target_world))
+	main.input_ctl._on_right_press()
+	main.input_ctl.mouse_override = Vector2(INF, INF)
+	var moving := 0
+	var dist := 0.0
+	for u in game.selected_units():
+		if u.state != Unit.S.IDLE:
+			moving += 1
+		dist += u.position.distance_to(_target_world)
+	_start_dist = dist
+	_check("ordem_de_movimento", moving > 0, "em_movimento=%d" % moving)
+	return true
+
+
+# --- 2b: as unidades realmente se aproximam do destino ------------------------
+func s2b_progress() -> bool:
+	var units: Array = game.selected_units()
+	if units.is_empty():
+		_check("aproxima_destino", false, "seleção vazia")
+		return true
+	var dist := 0.0
+	for u in units:
+		dist += u.position.distance_to(_target_world)
+	var ok: bool = dist < _start_dist * 0.9
+	_check("aproxima_destino", ok,
+		"inicio=%.0f atual=%.0f" % [_start_dist, dist])
+	return true
+
+
+# --- 3: solicitar construção ---------------------------------------------------
+func s3_build() -> bool:
+	var before: int = main.build.queue_of(0).size()
+	var reason: String = main.build.request(0, "power")
+	var after: int = main.build.queue_of(0).size()
+	var ok := after == before + 1
+	_check("fila_de_construcao", ok, "reason=" + reason)
+	return ok
+
+
+# --- 4: espera a construção ficar pronta ---------------------------------------
+func s4_wait_build() -> bool:
+	var ready: String = main.build.ready_building(0)
+	if ready != "power":
+		return false
+	main.input_ctl.resume_place()
+	var mode_ok: bool = main.input_ctl.mode == InputController.Mode.PLACE
+	_check("modo_place", mode_ok, "mode=" + str(main.input_ctl.mode))
+	return true
+
+
+# --- 5: posiciona o prédio -----------------------------------------------------
+func s5_place() -> bool:
+	main.world.ghost.id = "power"
+	var origin := Vector2i(-1, -1)
+	var home := Vector2i(15, 76)
+	for r in range(1, 20):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue
+				var c := Vector2i(home.x + dx, home.y + dy)
+				if main.world.can_place("power", c, 0):
+					origin = c
+					break
+			if origin.x >= 0:
+				break
+		if origin.x >= 0:
+			break
+	if origin.x < 0:
+		_check("achou_local_valido", false, "nenhum lugar válido perto do QG")
+		return true
+
+	var count_before: int = main.world.buildings_of(0).size()
+	var center: Vector2 = main.world.grid.center(origin)
+	main.input_ctl.mouse_override = center
+	_motion(_screen_of(center))
+	main.input_ctl._on_left_press()
+	main.input_ctl.mouse_override = Vector2(INF, INF)
+	var placed := false
+	for b in main.world.buildings_of(0):
+		if b.def.id == "power" and b.cell_origin == origin:
+			placed = true
+	var count_after: int = main.world.buildings_of(0).size()
+	_placed_origin = origin
+	_check("predio_posicionado", placed and count_after == count_before + 1,
+		"origin=" + str(origin) + " antes=" + str(count_before) + " depois=" + str(count_after)
+		+ " fila=" + str(main.build.queue_of(0).size()))
+	return true
+
+
+# --- 6: venda de prédio (reembolso 50%) ---------------------------------------
+var _sell_target = null
+var _sell_started := false
+var _sell_before := 0
+
+func s6_sell() -> bool:
+	if not _sell_started:
+		for b in main.world.buildings_of(0):
+			if b.def.id == "power" and b.cell_origin == _placed_origin:
+				_sell_target = b
+		if _sell_target == null:
+			_check("vende_predio", false, "prédio colocado não encontrado")
+			return true
+		_sell_started = true
+		_sell_before = main.world.buildings_of(0).size()
+		_sell_target.start_sell()
+		_check("vende_predio_inicia", _sell_target.state == Building.S.VENDENDO,
+			"state=" + str(_sell_target.state))
+		return false
+	var count_now: int = main.world.buildings_of(0).size()
+	if count_now < _sell_before:
+		_check("vende_predio_remove", true,
+			"antes=" + str(_sell_before) + " agora=" + str(count_now))
+		return true
+	return false
+
+
+# --- 7: condição de vitória ---------------------------------------------------
+func s7_victory() -> bool:
+	if game.game_finished:
+		_check("condicao_vitoria", false, "jogo já tinha terminado")
+		return true
+	var enemies: Array = main.world.buildings_of(1)
+	_check("tem_base_inimiga", enemies.size() > 0, "n=" + str(enemies.size()))
+	for b in enemies:
+		b.take_damage(999999.0, "cannon", null)
+	var ok: bool = game.game_finished
+	_check("condicao_vitoria", ok, "game_finished=" + str(game.game_finished))
+	return true
+
+
+# --- 8: resumo -----------------------------------------------------------------
+func s8_done() -> bool:
+	var alive := 0
+	for u in main.world.units_of(0):
+		if u.alive():
+			alive += 1
+	_check("unidades_vivas", alive >= 4, "n=" + str(alive))
+	print("[SMOKE] RESULTADO: %d passaram, %d falharam" % [passed, failed])
+	get_tree().quit(0 if failed == 0 else 1)
+	return true

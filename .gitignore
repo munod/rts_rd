@@ -1,0 +1,16 @@
+# --- Godot ---
+.godot/
+*.translation
+
+# --- Godot / Mono ---
+.mono/
+mono_crash.*.json
+
+# --- Exportação ---
+export_presets.cfg
+*.tmp
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db
+*.swp

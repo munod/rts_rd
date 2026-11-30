@@ -1,0 +1,147 @@
+extends Node2D
+## Cena principal: monta mundo, câmera, sistemas, HUD, IA e as bases iniciais.
+
+var world: World
+var camera: RTSCamera
+var build: BuildSystem
+var input_ctl: InputController
+var hud: Hud
+var ai: AIController
+
+
+func _ready() -> void:
+	var game = GameState
+	game.setup_players(Content.FACTION_ALLIED)
+
+	world = World.new()
+	world.game = game
+	add_child(world)
+	world.generate()
+	game.world = world
+
+	camera = RTSCamera.new()
+	add_child(camera)
+	camera.set_bounds(world.world_rect())
+
+	build = BuildSystem.new()
+	build.game = game
+	build.world = world
+	add_child(build)
+	build.setup()
+
+	ai = AIController.new()
+	ai.game = game
+	ai.world = world
+	ai.build = build
+	add_child(ai)
+
+	input_ctl = InputController.new()
+	input_ctl.game = game
+	input_ctl.world = world
+	input_ctl.camera = camera
+	input_ctl.build = build
+	add_child(input_ctl)
+
+	hud = Hud.new()
+	hud.game = game
+	hud.world = world
+	hud.camera = camera
+	hud.build = build
+	hud.input_ctl = input_ctl
+	add_child(hud)
+	input_ctl.hud = hud
+
+	_spawn_bases()
+	camera.focus_on(Vector2(17, 78) * Grid.CELL)
+	game.set_selection([])
+	world.check_victory()
+
+	if OS.get_environment("RTS_SMOKE") == "1":
+		var smoke: Node = SmokeTest.new()
+		smoke.main = self
+		smoke.game = game
+		add_child(smoke)
+
+
+func _spawn_bases() -> void:
+	_spawn_base(0, Vector2i(15, 76))
+	_spawn_base(1, Vector2i(111, 14))
+
+
+# --- telemetria de teste (RTS_DEBUG=1) --------------------------------------
+var _dbg_timer := 1.0
+
+
+func _process(delta: float) -> void:
+	if OS.get_environment("RTS_DEBUG") != "1":
+		return
+	_dbg_timer -= delta
+	if _dbg_timer > 0.0:
+		return
+	_dbg_timer = 15.0
+	var g = GameState
+	var u0 := world.units_of(0).size()
+	var u1 := world.units_of(1).size()
+	var b0 := world.buildings_of(0).size()
+	var b1 := world.buildings_of(1).size()
+	var harv0 := 0
+	var harv1 := 0
+	for u in world.units_of(0):
+		if u.def.harvests:
+			harv0 += 1
+	for u in world.units_of(1):
+		if u.def.harvests:
+			harv1 += 1
+	var q = build.current(1)
+	var qtxt := "-"
+	if q != null:
+		qtxt = str(q["id"]) + (" READY" if q["ready"] else "")
+	var hs := ""
+	for u in world.units_of(1):
+		if is_instance_valid(u) and u.def.harvests:
+			hs = "st=%d cargo=%d cell=%s pos=(%d,%d) dock=%s" % [
+				u.state, u.cargo, str(u.harvest_cell),
+				int(u.position.x), int(u.position.y),
+				"sim" if u.dock != null else "nao"]
+	print("[t=%5.1f] cr=%5d/%5d  pw=%3d/%3d  ud=%2d/%2d bd=%2d/%2d  harv=%d/%d  aiQ=%s  ore_left=%d" % [
+		g.elapsed, g.credits_of(0), g.credits_of(1),
+		g.power_of(0)["available"], g.power_of(1)["available"],
+		u0, u1, b0, b1, harv0, harv1, qtxt,
+		_world_resources()])
+	if hs != "":
+		print("        AIcoletor: " + hs)
+
+
+func _spawn_base(pid: int, origin: Vector2i) -> void:
+	var layout := {
+		"conyard": origin,
+		"power": origin + Vector2i(3, 0),
+		"refinery": origin + Vector2i(0, 3),
+		"barracks": origin + Vector2i(3, 3),
+	}
+	for id in layout:
+		world.spawn_building(id, pid, layout[id], true)
+
+	# refinaria entrega 1 coletor de graça (GDD 04 §4)
+	var refinery = null
+	for b in world.buildings_of(pid):
+		if b.def.id == "refinery":
+			refinery = b
+			break
+	if refinery != null:
+		world.spawn_unit("harvester", pid, world.grid.cell_of(refinery.exit_position()), true)
+
+	# tropa inicial: 4 fuzileiros (longe do ponto de acostagem da refinaria)
+	var rifle := "rifle_soviet" if GameState.player_faction(pid) == "soviet" else "rifle_allied"
+	for i in 4:
+		var c := Vector2i(origin.x - 2 + i, origin.y + 6)
+		world.spawn_unit(rifle, pid, c, true)
+
+
+func _world_resources() -> int:
+	var total := 0
+	var g = GameState.world
+	for i in g.grid.resource.size():
+		if g.grid.resource[i] != 0:
+			total += g.grid.resource_amount[i]
+	return total

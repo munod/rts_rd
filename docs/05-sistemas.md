@@ -1,0 +1,192 @@
+# 05 — Sistemas de Jogo
+
+> GDD — RTS estilo *Command & Conquer: Red Alert*
+> Documento: 05-sistemas.md | Versão 0.1 | PT-BR
+
+---
+
+## 1. Mundo & Grid
+
+| Item | Especificação |
+|---|---|
+| Unidade de terreno | célula de **16×16 px** |
+| Tamanho do mapa MVP | **128×96 células** (2048×1536 px) |
+| Representação | `TileMapLayer` visual + `grid[]` lógico de custos/obstáculos |
+| Obstáculos | clifas, árvores, prédios, pedras |
+| Terreno livre | erva, terra, estrada (estrada sem custo extra) |
+| Checagem | toda a lógica de pathfinding, placement e fog usa o grid |
+
+### Camadas do grid
+```
+grid[y][x] = {
+  walkable: bool,
+  cost: float,            # 1.0 normal, 1.6 terra, 0.8 estrada
+  building_id: int,       # -1 se vazio
+  resource: enum,         # NONE | ORE | GEM
+  resource_amount: int,
+  owner: int              # -1, ou índice do jogador
+}
+```
+
+---
+
+## 2. Pathfinding & movimentação
+
+### 2.1 Algoritmo
+- **A\*** sobre o grid, heurística Manhattan, custo por célula.
+- Re-tenta com **JPS** apenas se profiling mostrar gargalo (>100 unid. ativas).
+- Cache: caminho recalculado **a cada 0.5 s** no máximo por unidade
+  (evita O(n²) em travões).
+
+### 2.2 Separação (steering)
+Sem isso, unidades empilham na frente do caminho:
+```
+for each unidade u em raio 0.8 célula de v:
+    empurrar = normalize(v.pos - u.pos) * (raio_soma - dist) * 0.5
+    v.velocity += empurrar
+```
+Ordem de prioridade: **pathfinding > separação > colisão com obstáculo**.
+
+### 2.3 Agrupamento ao mover
+Ao dar ordem de move a N unidades no ponto P:
+1. Ordena unidades pela distância a P.
+2. Aloca formação em **espiral a partir de P** (largura mínima = 3 células).
+3. Cada unidade recebe seu próprio destino → pathfinding paralelo.
+
+### 2.4 Tipos de ordem
+| Ordem | Gatilho | Comportamento |
+|---|---|---|
+| **Move** | botão dir. no terreno | vai ao ponto, para ao chegar |
+| **Attack-move** | botão dir. sobre ponto **com** tecla A prévia / ou `A`+clique | vai ao ponto, **para e ataca** qualquer inimigo no caminho |
+| **Attack** | botão esq. sobre inimigo | persegue até derrubar |
+| **Stop** | `S` | cancela tudo, fica parada |
+| **Guard** | padrão | idle mas ataca inimigo em raio de visão |
+| **Harvest** | automático/coletor | loop da §3 de `03-economia.md` |
+| **Recall** | botão dir. no prédio próprio | volta para dentro (só coletor/engenheiro) |
+| **Deploy** | `D` | só MCV (Fase 2) |
+
+### 2.5 Agrupamento de controle
+- `Ctrl+1..9` atribui grupo; `1..9` seleciona; `Shift+1..9` adiciona.
+- Seleção por banda (arrastar) e clique; `Shift`+clique adiciona/remove.
+- Limite de seleção simultânea: **30 unidades** (feedback de "limite atingido").
+
+---
+
+## 3. Sistema de construção
+
+### 3.1 Fila única (single-threaded)
+```
+Estado global por jogador:
+  queue:  [ BuildingDef | UnitDef ]   # uma coisa por vez
+  progress: float (0..1)
+  paused_by_power: bool
+```
+- **Só um prédio por vez**; a sidebar mostra a barra de progresso do prédio atual.
+- Unidades usam **fila própria do prédio produtor** (Barracas tem uma fila,
+  Fábrica de Guerra outra) — fiel ao original: prédios de defesa também.
+- Prédios duplicados **aceleram**: `tempo_efetivo = tempo_base / min(qtd_produtoras, 4)`.
+
+### 3.2 Build radius
+- Placeholder só é válido se **toda** sua área estiver a ≤1 célula de um
+  prédio próprio, **sem colidir** com outro prédio/obstáculo.
+- Grid mostra **branco** = válido, **vermelho** = inválido (motivo exibido:
+  "Fora do alcance de construção" / "Bloqueado por terreno" / "Bloqueado por
+  unidade").
+- **Não** se constrói sobre prédios inimigos nem paredes.
+
+### 3.3 Ciclo de vida do prédio
+```
+PRONTO_NA_SIDEBAR  (clicou → entra na fila)
+  → CONSTRUINDO      (barra de progresso, cancelável = reembolso 100%)
+  → AGUARDANDO_LOCAL (colocado na fila, player posiciona o ghost)
+  → ERIGINDO         (animação de 1.5 s no local, vulnerável a dano)
+  → ATIVO            (liga energia/produção)
+  → (DESTRUÍDO | VENDIDO)
+```
+
+### 3.4 Reparo e venda
+- **Repair (R na sidebar)**: modo; clicar em prédio próprio custa 0,5 cr/HP,
+  a ~30 HP/s por prédio. Não pode exceder o saldo.
+- **Sell ($ na sidebar)**: modo; clicar em prédio próprio vende por 50% em 2 s.
+  Unidades dentro do raio são **deslocadas** (não perdidas).
+- Vender a Barracas/Fábrica **derruba a fila de produção** (perde progresso).
+
+---
+
+## 4. Sistema de combate
+
+### 4.1 Alvo e aquisição
+- **Auto-adquirir alvo** (guard mode): inimigo dentro da **visão + 1 célula**.
+- Prioridade: `ameaça = dano_potencial / distância` → escolhe o mais perigoso
+  perto (não o mais próximo cegamente).
+- Torretas giram; infantaria vira-se no lugar.
+
+### 4.2 Fila de tiros
+- Cada arma: `cooldown` em ticks. Sem fila de projetil: **hitscan** com
+  efeito visual de traçante (só o RPG é projétil com travel time).
+- Dano aplicado no impacto: `base × multiplicador(tipo_armadura) × rand(0.9,1.1)`.
+
+### 4.3 Zona de dano (área)
+- Torre de Chamas e Tesla Coil causam dano em **raio 1.0–1.5 célula**:
+  `dano × (1 − dist/raio)` no alvo primário, `40%` nos demais.
+- **Não há dano amigo** em área (decisão: menos frustração no MVP).
+
+### 4.4 Captura com Engenheiro
+- Engenheiro entra num prédio inimigo/aliado com HP ≤ 30% → **captura** em 2 s.
+- Prédio capturado troca de dono, mantém 30% HP e **vira da facção do
+  engenheiro** (produz unidades da facção dele).
+- Prédio com HP > 30%: engenheiro o **repara** em vez de capturar.
+- Cães de Ataque **matam engenheiros** instantaneamente (counter clássico).
+
+### 4.5 Veterança (Fase 2 — fora do MVP)
+- Abate acumulado → níveis `Veterano/Élite` (+10%/+20% dano, −10% cooldown).
+
+---
+
+## 5. Fog of War (escopo do MVP)
+
+**Escopo reduzido**, evoluindo por fases:
+
+| Fase | Comportamento |
+|---|---|
+| **MVP** | Mapa **sempre visível**, mas inimigos só aparecem quando na **visão** da sua unidade/prédio (sem espiar a base inimiga sem scouts) |
+| Fase 2 | Fog real: células não vistas = preto; vistas mas sem unidade = "lembrança" (desatualizado); Gap Generator |
+
+Implementação: `vision_grid[]` atualizado a cada 0.5 s, acumulando visão de
+todas as unidades do jogador (raio de `sight` células, LOS simples por
+diferença de altura).
+
+---
+
+## 6. Câmera & entrada
+
+| Controle | Ação |
+|---|---|
+| Borda da tela | rolagem (velocidade proporcional ao zoom) |
+| Roda do mouse | zoom 50%–150%, centrado no cursor |
+| Botão esq. | selecionar / confirmar ordem |
+| Botão dir. | ordenar movimento / cancelar modo |
+| `Shift`+clique | adicionar à seleção |
+| `Ctrl`+`1..9` | atribuir grupo |
+| `A`+clique dir. | attack-move |
+| `S` | parar |
+| `H` | centrar no QG |
+| `Del` | vender (modo sell) |
+| `Esc` | cancelar modo atual |
+| `F1..F4` (Fase 2) | grupos de construção rápidos |
+
+---
+
+## 7. Condições de vitória
+
+| Regra | Detalhe |
+|---|---|
+| **Derrota** | perder **todos** os QG **e** toda produção (Barracas + Fábrica) → sem capacidade de reconstrução |
+| **Vitória** | condições acima para o oponente |
+| Timeout (Fase 2) | 30 min → quem tiver mais valor de exército vence |
+| Detecção | checagem a cada 5 s; exibe tela de fim com estatísticas |
+
+---
+
+## 8. Próximo documento
+→ [`06-interface.md`](06-interface.md) — Layout da tela e HUD estilo C&C.

@@ -1,0 +1,266 @@
+extends Node
+class_name AIController
+## IA do oponente (GDD 07): macro build order, produção, ondas e defesa.
+
+const TICK := 1.0
+const ATTACK_MIN_FORCE := 6
+
+var game = null
+var world = null
+var build: BuildSystem = null
+
+var timer := 0.0
+var wave_timer := 45.0
+var plan_index := 0
+var attack_target := Vector2.ZERO
+var scouting_done := false
+
+var PLAN := [
+	"warfactory", "power", "barracks", "refinery", "silo", "power",
+	"flametower", "warfactory", "radar", "refinery", "apower", "tesla",
+]
+
+
+func _ready() -> void:
+	timer = 2.0
+
+
+func _process(delta: float) -> void:
+	if game.game_finished:
+		return
+	timer -= delta
+	if timer > 0.0:
+		return
+	timer = TICK
+	if OS.get_environment("RTS_DEBUG") == "1":
+		print("[AI] tick cr=%d harv<3=%s" % [game.credits_of(1),
+			str(world.units_of(1).filter(func(u): return is_instance_valid(u) and u.def.harvests).size() < 3)])
+	_macro()
+	_defense_check()
+	_produce()
+	_attack_waves(delta)
+
+
+func _enemy_faction() -> String:
+	return game.enemy_faction
+
+
+## Custo da próxima construção pendente do plano (para a IA poupar dinheiro).
+func _next_plan_cost() -> int:
+	if plan_index >= PLAN.size():
+		return 0
+	var id: String = PLAN[plan_index]
+	if game.building_unlocked(1, id) != "":
+		return 0
+	return game.building_def(id).cost
+
+
+## Exército de combate (sem coletores).
+func _army_size() -> int:
+	var n := 0
+	for u in world.units_of(1):
+		if is_instance_valid(u) and u.def.can_attack:
+			n += 1
+	return n
+
+
+## Reserva de caixa: baixa enquanto o exército for pequeno (defesa primeiro),
+## alta quando há forças suficientes (hora de poupar para expandir).
+func _reserve() -> int:
+	if _army_size() < 8:
+		return 500
+	return _next_plan_cost()
+
+
+func _rifle_id() -> String:
+	return "rifle_soviet" if _enemy_faction() == "soviet" else "rifle_allied"
+
+
+# ---------------------------------------------------------------------------
+func _macro() -> void:
+	# posiciona prédio pronto
+	var ready := build.ready_building(1)
+	if ready != "":
+		var origin := _find_spot(ready)
+		if origin.x >= 0:
+			world.spawn_building(ready, 1, origin, false)
+			build.place(1)
+		return
+
+	if not build.queue_of(1).is_empty():
+		return
+
+	# consome o plano até achar algo viável
+	for i in range(plan_index, PLAN.size()):
+		var id: String = PLAN[i]
+		if game.building_unlocked(1, id) != "":
+			continue
+		if game.credits_of(1) < game.building_def(id).cost:
+			# não avança: espera dinheiro
+			return
+		if build.request(1, id) == "":
+			plan_index = i + 1
+			return
+	# plano terminou: mantém construindo usina/refinaria extras
+	if game.credits_of(1) > 1200:
+		var filler := "refinery"
+		if game.power_of(1)["ratio"] < 1.2:
+			filler = "power"
+		if game.building_unlocked(1, filler) == "":
+			build.request(1, filler)
+
+
+## Busca célula válida em espiral ao redor do QG (GDD 05 §3.2).
+func _find_spot(building_id: String) -> Vector2i:
+	var yards = world.buildings_of(1)
+	var home := Vector2i(112, 15)
+	if not yards.is_empty():
+		home = yards[0].cell_origin
+	var d: BuildingDef = game.building_def(building_id)
+	for r in range(1, 26):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue
+				var origin := Vector2i(home.x + dx, home.y + dy)
+				if _fits(origin, d):
+					return origin
+	return Vector2i(-1, -1)
+
+
+func _fits(origin: Vector2i, d: BuildingDef) -> bool:
+	for x in range(d.size.x):
+		for y in range(d.size.y):
+			var c := Vector2i(origin.x + x, origin.y + y)
+			if not world.grid.inside(c):
+				return false
+			if not world.grid.is_walkable(c) or not world.grid.is_buildable(c):
+				return false
+	# build radius junto a algum prédio próprio
+	for x in range(origin.x - 1, origin.x + d.size.x + 1):
+		for y in range(origin.y - 1, origin.y + d.size.y + 1):
+			var c2 := Vector2i(x, y)
+			if not world.grid.inside(c2):
+				continue
+			if world.grid.occupier[world.grid.idx(c2.x, c2.y)] == 1:
+				return true
+	return false
+
+
+# ---------------------------------------------------------------------------
+func _produce() -> void:
+	if game.credits_of(1) < 250:
+		return
+
+	# coletores: manter 3 (só gasta o que sobra acima da reserva do plano)
+	var harvesters = world.units_of(1).filter(
+		func(u): return is_instance_valid(u) and u.def.harvests)
+	if harvesters.size() < 3 and _spend_ok("harvester"):
+		if build.request_unit(1, "harvester") == "":
+			return
+
+	# infantaria
+	var infantry = world.units_of(1).filter(
+		func(u): return is_instance_valid(u) and u.def.is_infantry and not u.def.harvests)
+	if infantry.size() < 14:
+		var id := _rifle_id()
+		if randf() < 0.45:
+			id = "rocket"
+		if game.unit_unlocked(1, id) and _spend_ok(id):
+			build.request_unit(1, id)
+			return
+
+	# blindados
+	var tanks = world.units_of(1).filter(
+		func(u): return is_instance_valid(u) and u.def.kind == "vehicle" and not u.def.harvests)
+	if tanks.size() < 8:
+		var tid := "heavy_tank" if _enemy_faction() == "soviet" else "medium_tank"
+		if game.unit_unlocked(1, tid) and _spend_ok(tid):
+			build.request_unit(1, tid)
+
+
+## Só compra unidade se sobrar a reserva da próxima construção do plano.
+func _spend_ok(unit_id: String) -> bool:
+	var d: UnitDef = game.unit_def(unit_id)
+	if d == null:
+		return false
+	return game.credits_of(1) - d.cost >= _reserve()
+
+
+# ---------------------------------------------------------------------------
+func _defense_check() -> void:
+	var threat = null
+	var best_d := 16.0 * Grid.CELL
+	for u in world.units:
+		# só unidades inimigas (dono 0) contam como ameaça
+		if not is_instance_valid(u) or u.owner_id == 1 or not u.alive():
+			continue
+		for b in world.buildings_of(1):
+			if not is_instance_valid(b):
+				continue
+			var d = u.position.distance_to(b.position)
+			if d < best_d:
+				best_d = d
+				threat = u
+	# coletor atacado tem prioridade
+	if threat == null:
+		for h in world.units_of(1):
+			if not is_instance_valid(h) or not h.def.harvests:
+				continue
+			for u in world.units:
+				if not is_instance_valid(u) or u.owner_id != 0 or not u.alive():
+					continue
+				if u.position.distance_to(h.position) < 8.0 * Grid.CELL:
+					threat = u
+					break
+			if threat != null:
+				break
+	if threat == null:
+		return
+
+	var done := 0
+	for u in world.units_of(1):
+		if not is_instance_valid(u) or u.def.harvests or not u.def.can_attack:
+			continue
+		if u.state != Unit.S.ATTACK and u.state != Unit.S.ATTACK_MOVE:
+			u.order_attack(threat)
+			done += 1
+		if done >= 8:
+			break
+
+
+# ---------------------------------------------------------------------------
+func _attack_waves(_delta: float) -> void:
+	# este método roda 1×/s, então o contador usa TICK (não o delta do frame)
+	wave_timer -= TICK
+
+	if attack_target == Vector2.ZERO:
+		var pbuildings = world.buildings_of(0)
+		if pbuildings.is_empty():
+			attack_target = Vector2(15, 77) * Grid.CELL
+		else:
+			attack_target = pbuildings[0].position
+
+	# unidades livres prontas para atacar
+	var ready := []
+	for u in world.units_of(1):
+		if not is_instance_valid(u) or not u.def.can_attack or u.def.harvests:
+			continue
+		if u.state == Unit.S.IDLE:
+			ready.append(u)
+
+	if ready.size() >= ATTACK_MIN_FORCE and wave_timer <= 0.0:
+		for u in ready:
+			u.order_attack_move(attack_target)
+		wave_timer = 35.0
+		if randf() < 0.5:
+			game.notify("O inimigo está montando um ataque!", "danger")
+		return
+
+	# unidade isolada volta para a base
+	if ready.size() > 0 and wave_timer > 20.0:
+		var yard = world.buildings_of(1)
+		if not yard.is_empty():
+			for u in ready:
+				if u.position.distance_to(yard[0].position) > 30.0 * Grid.CELL:
+					u.order_move(yard[0].position)
