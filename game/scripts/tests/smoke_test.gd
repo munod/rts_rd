@@ -15,13 +15,25 @@ var failed := 0
 var _move_target := Vector2.ZERO
 
 var _steps: Array[String] = [
-	"s0_transformada", "s1_select", "s2_move", "s2b_progress",
+	"s0_transformada", "s0b_cam_begin", "s0c_cam_pan",
+	"s1_select", "s2_move", "s2b_progress",
 	"s3_build", "s4_wait_build", "s5_place", "s6_sell",
 	"s7_victory", "s8_done",
 ]
 var _target_world := Vector2.ZERO
 var _start_dist := 0.0
 var _placed_origin := Vector2i(-1, -1)
+var _cam_start := Vector2.ZERO
+var _cam_key_sent := false
+
+
+func _press_key(key: Key, pressed: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = key
+	ev.physical_keycode = key
+	ev.pressed = pressed
+	ev.echo = false
+	Input.parse_input_event(ev)
 
 
 func _process(delta: float) -> void:
@@ -72,6 +84,29 @@ func s0_transformada() -> bool:
 	_check("transformada_tela_mundo", back.distance_to(w) < 1.0,
 		"world=%s screen=%s back=%s" % [str(w), str(s), str(back)])
 	return true
+
+
+# --- 0b/0c: a câmera realmente se move com as setas ----------------------------
+func s0b_cam_begin() -> bool:
+	# em headless o mouse fica em (0,0) e a rolagem por borda empurraria a
+	# câmera para o canto; desliga durante o teste das setas
+	main.camera.edge_enabled = false
+	_cam_start = main.camera.position
+	_check("camera_pos_inicial", _cam_start != Vector2.ZERO, "pos=" + str(_cam_start))
+	return true
+
+
+func s0c_cam_pan() -> bool:
+	if not _cam_key_sent:
+		_cam_key_sent = true
+		_press_key(KEY_RIGHT, true)
+	var dx: float = main.camera.position.x - _cam_start.x
+	if dx > 30.0:
+		_press_key(KEY_RIGHT, false)
+		_cam_key_sent = false
+		_check("camera_pan_setas", true, "dx=%.0f" % dx)
+		return true
+	return false
 
 
 # --- 1: seleção por banda -----------------------------------------------------
@@ -221,6 +256,10 @@ func s7_victory() -> bool:
 
 # --- 8: resumo -----------------------------------------------------------------
 func s8_done() -> bool:
+	if _cam_key_sent:
+		_press_key(KEY_RIGHT, false)
+		_cam_key_sent = false
+	main.camera.edge_enabled = true
 	var alive := 0
 	for u in main.world.units_of(0):
 		if u.alive():

@@ -3,6 +3,14 @@ class_name Hud
 ## Interface estilo C&C (GDD 06): sidebar, barra de energia, minimapa,
 ## painel de seleção, mensagens e tela de fim de jogo.
 
+## Medidas fixas da sidebar. O MÍNIMO de largura vem do texto dos botões
+## (ex.: "Caminhão Coletor" ≈ 115px + scrollbar), então a sidebar precisa
+## de folga: medida = 2*(botão+scrollbar) + power + separações + margens.
+const SIDEBAR_W := 292.0
+const POWER_W := 14.0
+const MINIMAP_H := 130.0
+const BTN_FONT := 12
+
 var game = null
 var world = null
 var camera: RTSCamera = null
@@ -18,6 +26,12 @@ var power_bar: PowerBar
 var minimap: Minimap
 var build_box: VBoxContainer
 var unit_box: VBoxContainer
+var hbox_row: HBoxContainer
+var right_col: VBoxContainer
+var grids_row: HBoxContainer
+var scroll_build: ScrollContainer
+var scroll_unit: ScrollContainer
+var side_box: VBoxContainer
 var mode_box: HBoxContainer
 var btn_repair: Button
 var btn_sell: Button
@@ -42,8 +56,8 @@ func _ready() -> void:
 func _build_ui() -> void:
 	root = Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
+	_full_rect(root)
 
 	# --- sidebar ---------------------------------------------------------
 	side = Panel.new()
@@ -53,16 +67,16 @@ func _build_ui() -> void:
 	side.anchor_right = 1.0
 	side.anchor_top = 0.0
 	side.anchor_bottom = 1.0
-	side.offset_left = -212.0
+	side.offset_left = -SIDEBAR_W
 	side.offset_right = 0.0
 	side.offset_top = 0.0
 	side.offset_bottom = 0.0
+	side.clip_contents = true
 
-	var side_box := VBoxContainer.new()
-	side_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	side_box = VBoxContainer.new()
 	side_box.add_theme_constant_override("separation", 4)
 	side.add_child(side_box)
-	_apply_margin(side_box, 6)
+	_full_rect(side_box, 6.0)
 
 	credits_label = Label.new()
 	credits_label.add_theme_font_size_override("font_size", 22)
@@ -70,53 +84,57 @@ func _build_ui() -> void:
 	credits_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	side_box.add_child(credits_label)
 
-	var hbox := HBoxContainer.new()
-	hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	hbox.add_theme_constant_override("separation", 6)
-	side_box.add_child(hbox)
+	hbox_row = HBoxContainer.new()
+	hbox_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hbox_row.add_theme_constant_override("separation", 6)
+	side_box.add_child(hbox_row)
 
 	power_bar = PowerBar.new()
-	power_bar.custom_minimum_size = Vector2(20, 0)
+	power_bar.custom_minimum_size = Vector2(POWER_W, 0)
+	power_bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	power_bar.game = game
-	hbox.add_child(power_bar)
+	hbox_row.add_child(power_bar)
 
-	var right := VBoxContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_theme_constant_override("separation", 4)
-	hbox.add_child(right)
+	right_col = VBoxContainer.new()
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_col.add_theme_constant_override("separation", 4)
+	hbox_row.add_child(right_col)
 
 	minimap = Minimap.new()
-	minimap.custom_minimum_size = Vector2(178, 134)
+	minimap.custom_minimum_size = Vector2(0, MINIMAP_H)
+	minimap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	minimap.game = game
 	minimap.world = world
 	minimap.camera = camera
-	right.add_child(minimap)
+	right_col.add_child(minimap)
 
-	var grids := HBoxContainer.new()
-	grids.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	grids.add_theme_constant_override("separation", 6)
-	right.add_child(grids)
+	grids_row = HBoxContainer.new()
+	grids_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grids_row.add_theme_constant_override("separation", 6)
+	right_col.add_child(grids_row)
 
-	var scroll_b := ScrollContainer.new()
-	scroll_b.custom_minimum_size = Vector2(86, 0)
-	scroll_b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll_b.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	grids.add_child(scroll_b)
+	scroll_build = ScrollContainer.new()
+	scroll_build.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_build.size_flags_stretch_ratio = 1.0
+	scroll_build.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_build.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	grids_row.add_child(scroll_build)
 	build_box = VBoxContainer.new()
 	build_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	build_box.add_theme_constant_override("separation", 4)
-	scroll_b.add_child(build_box)
+	scroll_build.add_child(build_box)
 
-	var scroll_u := ScrollContainer.new()
-	scroll_u.custom_minimum_size = Vector2(86, 0)
-	scroll_u.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll_u.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	grids.add_child(scroll_u)
+	scroll_unit = ScrollContainer.new()
+	scroll_unit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_unit.size_flags_stretch_ratio = 1.0
+	scroll_unit.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_unit.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	grids_row.add_child(scroll_unit)
 	unit_box = VBoxContainer.new()
 	unit_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	unit_box.add_theme_constant_override("separation", 4)
-	scroll_u.add_child(unit_box)
+	scroll_unit.add_child(unit_box)
 
 	_create_build_buttons()
 	_create_unit_buttons()
@@ -144,14 +162,13 @@ func _build_ui() -> void:
 	bottom.anchor_top = 1.0
 	bottom.anchor_bottom = 1.0
 	bottom.offset_left = 0.0
-	bottom.offset_right = -212.0
+	bottom.offset_right = -SIDEBAR_W
 	bottom.offset_top = -92.0
 	bottom.offset_bottom = 0.0
 
 	sel_box = VBoxContainer.new()
-	sel_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_apply_margin(sel_box, 8)
 	bottom.add_child(sel_box)
+	_full_rect(sel_box, 8.0)
 
 	# --- mensagens ---------------------------------------------------------
 	msg_label = Label.new()
@@ -159,7 +176,7 @@ func _build_ui() -> void:
 	msg_label.anchor_right = 1.0
 	msg_label.anchor_top = 0.0
 	msg_label.offset_left = 14.0
-	msg_label.offset_right = -226.0
+	msg_label.offset_right = -(SIDEBAR_W + 14.0)
 	msg_label.offset_top = 10.0
 	msg_label.offset_bottom = 40.0
 	msg_label.add_theme_font_size_override("font_size", 17)
@@ -168,6 +185,19 @@ func _build_ui() -> void:
 	root.add_child(msg_label)
 
 	_build_game_over()
+
+
+## Âncoras full-rect explícitas: o preset do Godot depende do tamanho mínimo
+## no momento da chamada e estava gerando medida errada.
+func _full_rect(c: Control, margin: float = 0.0) -> void:
+	c.anchor_left = 0.0
+	c.anchor_top = 0.0
+	c.anchor_right = 1.0
+	c.anchor_bottom = 1.0
+	c.offset_left = margin
+	c.offset_top = margin
+	c.offset_right = -margin
+	c.offset_bottom = -margin
 
 
 func _apply_margin(c: Control, m: int) -> void:
@@ -199,7 +229,9 @@ func _create_build_buttons() -> void:
 		if d.faction != "" and d.faction != game.faction:
 			continue
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(80, 42)
+		b.custom_minimum_size = Vector2(0, 42)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", BTN_FONT)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(_on_build_pressed.bind(id))
 		b.gui_input.connect(_on_build_input.bind(id))
@@ -214,7 +246,9 @@ func _create_unit_buttons() -> void:
 		if d == null or (d.faction != "" and d.faction != game.faction):
 			continue
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(80, 34)
+		b.custom_minimum_size = Vector2(0, 34)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", BTN_FONT)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(_on_unit_pressed.bind(id))
 		b.gui_input.connect(_on_unit_input.bind(id))
@@ -274,6 +308,44 @@ func _process(delta: float) -> void:
 
 	btn_repair.set_pressed_no_signal(input_ctl.mode == input_ctl.Mode.REPAIR)
 	btn_sell.set_pressed_no_signal(input_ctl.mode == input_ctl.Mode.SELL)
+
+	if OS.get_environment("RTS_DEBUG") == "1":
+		_dbg_layout -= delta
+		if _dbg_layout <= 0.0:
+			_dbg_layout = 5.0
+			_dump_layout()
+
+
+var _dbg_layout := 3.0
+
+
+func _dump_layout() -> void:
+	var parts := []
+	parts.append("root=%s" % str(root.size))
+	parts.append("side=%s pos=%s" % [str(side.size), str(side.position)])
+	parts.append("side_box=%s pos=%s anchors=(%.2f,%.2f) off=(%.0f,%.0f)" % [
+		str(side_box.size), str(side_box.position),
+		side_box.anchor_left, side_box.anchor_right,
+		side_box.offset_left, side_box.offset_right])
+	parts.append("hbox=%s" % str(hbox_row.size))
+	parts.append("power=%s" % str(power_bar.size))
+	parts.append("right=%s" % str(right_col.size))
+	parts.append("minimap=%s" % str(minimap.size))
+	parts.append("grids=%s" % str(grids_row.size))
+	parts.append("scrollB=%s" % str(scroll_build.size))
+	parts.append("scrollU=%s" % str(scroll_unit.size))
+	if build_box.get_child_count() > 0:
+		var b0 := build_box.get_child(0) as Button
+		if b0 != null:
+			parts.append("btnBuild0=%s min_w=%d" % [
+				str(b0.size), int(b0.get_minimum_size().x)])
+	if unit_box.get_child_count() > 0:
+		var u0 := unit_box.get_child(0) as Button
+		if u0 != null:
+			parts.append("btnUnit0=%s min_w=%d" % [
+				str(u0.size), int(u0.get_minimum_size().x)])
+	parts.append("viewport=%s" % str(get_viewport().get_visible_rect().size))
+	print("[LAYOUT] " + " | ".join(parts))
 
 
 func _refresh(force := false) -> void:
@@ -425,19 +497,19 @@ func _on_notify(text: String, kind: String) -> void:
 
 func _build_game_over() -> void:
 	game_over_panel = Control.new()
-	game_over_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	game_over_panel.visible = false
 	game_over_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(game_over_panel)
+	_full_rect(game_over_panel)
 
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.72)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	game_over_panel.add_child(dim)
+	_full_rect(dim)
 
 	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	game_over_panel.add_child(center)
+	_full_rect(center)
 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
