@@ -245,8 +245,8 @@ func _attack_waves(_delta: float) -> void:
 			ready.append(u)
 
 	if ready.size() >= ATTACK_MIN_FORCE and wave_timer <= 0.0:
-		for u in ready:
-			u.order_attack_move(attack_target)
+		# Formação, não "todas no mesmo ponto" — era garantia de empilhamento
+		world.order_formation(ready, attack_target, true)
 		wave_timer = 35.0
 		if randf() < 0.5:
 			game.notify("O inimigo está montando um ataque!", "danger")

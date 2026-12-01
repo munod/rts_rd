@@ -407,6 +407,61 @@ func _clear_occupied(b: Building) -> void:
 		grid.occupier[grid.idx(c.x, c.y)] = -1
 
 
+## Formação em espiral compartilhada pelo comando do jogador e pelas ondas
+## da IA (GDD 05 §2.3).
+## - ordena por distância ao centro (evita cruzamento)
+## - espaçamento em células proporcional ao MAIOR raio do grupo: 1 célula
+##   (16px) serve para infantaria (min_d 14) mas NÃO para veículos (min_d 22),
+##   que ficariam sobrepostos e orbitando
+## - slots filtrados por célula andável e distinta
+func order_formation(units: Array, center: Vector2, attack: bool) -> void:
+	if units.is_empty():
+		return
+	if units.size() == 1:
+		_order_one(units[0], center, attack)
+		return
+
+	var sorted := units.duplicate()
+	sorted.sort_custom(func(a, b):
+		return a.position.distance_to(center) < b.position.distance_to(center))
+
+	var max_r := 0.0
+	for u in sorted:
+		if is_instance_valid(u) and u.has_method("radius"):
+			max_r = maxf(max_r, u.radius())
+	var spacing := maxi(1, int(ceil(max_r * 2.0 / float(Grid.CELL))))
+
+	var origin := grid.cell_of(center)
+	var slots: Array[Vector2i] = []
+	var ring := 0
+	while slots.size() < sorted.size() and ring < 14:
+		var side := ring * 2 + 1
+		for dy in range(side):
+			for dx in range(side):
+				if ring > 0 and dx != 0 and dx != side - 1 and dy != 0 and dy != side - 1:
+					continue
+				var c := Vector2i(origin.x + (dx - ring) * spacing,
+					origin.y + (dy - ring) * spacing)
+				if grid.is_walkable(c) and not slots.has(c):
+					slots.append(c)
+		ring += 1
+
+	for i in sorted.size():
+		var dest := center
+		if i < slots.size():
+			dest = grid.center(slots[i])
+		_order_one(sorted[i], dest, attack)
+
+
+func _order_one(u, dest: Vector2, attack: bool) -> void:
+	if not is_instance_valid(u) or not u.alive():
+		return
+	if attack:
+		u.order_attack_move(dest)
+	else:
+		u.order_move(dest)
+
+
 func buildings_of(pid: int) -> Array:
 	var out := []
 	for b in buildings:

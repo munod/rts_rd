@@ -74,7 +74,18 @@ Ao dar ordem de move/attack-move a N unidades no ponto P:
 3. Gera **slots em espiral** a partir de P, **filtrando por célula andável e
    distinta**: cada unidade recebe a sua; slots que caem dentro de prédio são
    descartados. Sem slot, recebe P (fallback).
-4. **Vale para attack-move também** — antes só o move usava formação e o
+4. **Espaçamento proporcional ao maior raio do grupo** (`ceil(2·raio / 16)`
+   células): 1 célula (16px) serve para infantaria — `min_d` 14 — mas **não**
+   para veículos — `min_d` 22 — que ficariam sobrepostos e orbitando.
+   Compartilhado entre o comando do jogador e as ondas da IA
+   (`World.order_formation`).
+5. **Tolerância de chegada fixa** de 6px (`ARRIVAL_PX`), independente do
+   frame-rate: antes era `dist <= vel·16·delta`, que a 60 fps dava 1,07px —
+   a unidade tinha que encostar a 1px do waypoint e a separação impedia,
+   deixando `path_index` preso e a unidade orbitando.
+6. `path_index` avançou → a unidade vai a `IDLE` → **não há caminho puxando
+   contra a separação** → as posições convergem e param.
+7. **Vale para attack-move também** — antes só o move usava formação e o
    ataque móvel mandava todas as unidades para o MESMO ponto (principal fonte
    do empilhamento relatado pelo jogador).
 

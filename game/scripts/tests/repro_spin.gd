@@ -19,6 +19,13 @@ var _file: FileAccess = null
 var _sel: Array = []
 
 
+func _ready() -> void:
+	# O jogo janela roda com vsync (60 fps) e é EXATAMENTE o frame-rate que
+	# define a tolerância de chegada (step = vel*16*delta). Sem capar, o
+	# repro ia a 112 fps e não reproduzia as condições do jogador.
+	Engine.max_fps = 60
+
+
 func _process(delta: float) -> void:
 	t += delta
 	match phase:
@@ -30,7 +37,10 @@ func _process(delta: float) -> void:
 			t = 0.0
 		1:
 			frame += 1
-			if frame % 3 == 0:
+			# Captura de PNG é lenta e derruba o jogo para ~11 fps — e é
+			# JUSTO o frame-rate que muda a tolerância de chegada (o bug
+			# só aparece a 60 fps). Só grava imagem se pedir explicitamente.
+			if OS.get_environment("RTS_REPRO_SHOTS") == "1" and frame % 3 == 0:
 				_capture()
 			_trace()
 			if t > 6.0:
@@ -47,19 +57,31 @@ func _begin() -> void:
 	_file = FileAccess.open(DIR + "/trace.txt", FileAccess.WRITE)
 	_file.store_line("frame\tt\tid\testado\tpos\tpath_idx/path_len\talvo")
 
+	# Cenário mais próximo do do jogador: um GRUPO grande colado num prédio.
+	var alvo := Vector2i(-1, -1)
 	for u in main.world.units_of(0):
 		if is_instance_valid(u) and u.alive() and not u.def.harvests:
 			_sel.append(u)
-		if _sel.size() >= 4:
+	# completa com tropas novas para formar um pelotão de verdade
+	var rifle := "rifle_soviet" if game.player_faction(0) == "soviet" else "rifle_allied"
+	var home := Vector2i(15, 76)
+	for i in range(0, 14):
+		if _sel.size() >= 10:
 			break
+		var c := Vector2i(home.x + (i % 5) - 4, home.y + 7 + int(i / 5))
+		if not main.world.grid.is_walkable(c):
+			continue
+		var u = main.world.spawn_unit(rifle, 0, c, true)
+		if u != null:
+			_sel.append(u)
 	if _sel.size() < 3:
 		print("[REPRO] poucas unidades: %d" % _sel.size())
 		return
 	game.set_selection(_sel)
 
-	# destino: terreno aberto a noroeste do QG (é onde o vídeo mostra as units)
+	# destino: colado no canto de um prédio (é onde as unidades se apertam)
 	var b = main.world.buildings_of(0)[0]
-	var dest: Vector2 = b.rect_px().position + Vector2(-48, -48)
+	var dest: Vector2 = b.rect_px().position + Vector2(-34, -34)
 	main.input_ctl.mouse_override = dest
 	main.input_ctl._on_right_press()
 	main.input_ctl.mouse_override = Vector2(INF, INF)

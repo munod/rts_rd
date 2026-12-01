@@ -324,39 +324,12 @@ func _issue_order() -> void:
 	_formation_order(units_sel, pos)
 
 
-## Formação em espiral a partir do ponto (GDD 05 §2.3).
-## Cada unidade recebe uma CÉLULA DIFERENTE e andável — se o slot caísse
-## dentro de um prédio, o find_path ajustava e todas voltavam para o mesmo
-## lugar, empilhando no canto.
+## Formação em espiral a partir do ponto (GDD 05 §2.3) — delegada ao World
+## para o jogador e a IA usarem a MESMA lógica (espaçamento por tamanho).
 func _formation_order(units_sel: Array, pos: Vector2, attack := false) -> void:
-	if units_sel.size() <= 1:
+	if units_sel.is_empty():
 		return
-	var sorted := units_sel.duplicate()
-	sorted.sort_custom(func(a, b): return a.position.distance_to(pos) < b.position.distance_to(pos))
-
-	var origin: Vector2i = world.grid.cell_of(pos)
-	var slots: Array[Vector2i] = []
-	var ring := 0
-	while slots.size() < sorted.size() and ring < 14:
-		var side := ring * 2 + 1
-		for dy in range(side):
-			for dx in range(side):
-				if ring > 0 and dx != 0 and dx != side - 1 and dy != 0 and dy != side - 1:
-					continue
-				var c := Vector2i(origin.x + dx - ring, origin.y + dy - ring)
-				if world.grid.is_walkable(c) and not slots.has(c):
-					slots.append(c)
-		ring += 1
-
-	for i in sorted.size():
-		var slot_pos := pos
-		if i < slots.size():
-			slot_pos = world.grid.center(slots[i])
-		if attack:
-			sorted[i].order_attack_move(slot_pos)
-		else:
-			sorted[i].order_move(slot_pos)
-
+	world.order_formation(units_sel, pos, attack)
 
 func _issue_attack_move() -> void:
 	var units_sel = game.selected_units()

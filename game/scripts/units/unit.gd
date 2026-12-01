@@ -7,6 +7,9 @@ signal died(unit: Node)
 enum S { IDLE, MOVE, ATTACK_MOVE, ATTACK, HARVEST, RETURN, DEAD }
 
 const SEPARATION_RADIUS := 11.0
+## Distância mínima do centro do waypoint para considerar "chegou"
+## (meia célula). Antes dependia de `delta` e virava 1px a 60 fps.
+const ARRIVAL_PX := 6.0
 
 var def: UnitDef
 var owner_id := 0
@@ -248,7 +251,12 @@ func _move_tick(delta: float) -> void:
 	var dist := to.length()
 	var step := def.speed * Grid.CELL * delta
 
-	if dist <= step:
+	# Tolerância de chegada INDEPENDENTE do frame-rate.
+	# Antes era `dist <= step` (= vel*16*delta): a 60 fps dava 1,07 px, ou
+	# seja, a unidade tinha que encostar a 1px do centro do waypoint — e a
+	# separação empurrava para longe, então ela nunca chegava, o índice ficava
+	# preso e a unidade orbitava (traço do RTS_REPRO: path=1/9 por13 frames).
+	if dist <= maxf(step, ARRIVAL_PX):
 		if not _can_stand(goal):
 			# célula do caminho ficou bloqueada (prédio novo) → recalcula
 			PathLog.event("GOAL_BLOCK", self,

@@ -22,6 +22,7 @@ var _steps: Array[String] = [
 	"s15_spread_begin", "s15_spread_check",
 	"s16_hold_begin", "s16_hold_cross", "s16_hold_check",
 	"s17_facing",
+	"s18_vehicle_begin", "s18_vehicle_check",
 	"s7_victory", "s8_done",
 ]
 var _target_world := Vector2.ZERO
@@ -475,6 +476,62 @@ func s17_facing() -> bool:
 
 	_check("facing_estavel", true,
 		"oscilacao 2px ignorada; virou %.0f -> %.0f" % [before, u.facing])
+	return true
+
+
+# --- 18: veículos em formação não podem se sobrepor ---------------------------
+# Slots a 1 célula (16px) ficavam MENORES que o min_d dos veículos (22px):
+# tanques em formação se empurravam para sempre.
+var _veh: Array = []
+var _veh_target := Vector2.ZERO
+
+func s18_vehicle_begin() -> bool:
+	var spot: Vector2i = main.world.grid.nearest_walkable(Vector2i(60, 45), 14)
+	if spot.x < 0:
+		_check("formacao_veiculos", false, "sem area livre")
+		return true
+	_veh = []
+	for i in 3:
+		var c := Vector2i(spot.x + i * 3, spot.y + 10)
+		if not main.world.grid.is_walkable(c):
+			continue
+		var u = main.world.spawn_unit("heavy_tank", 0, c, true)
+		if u != null:
+			_veh.append(u)
+	if _veh.size() < 3:
+		_check("formacao_veiculos", false, "nao deu para criar 3 tanques (%d)" % _veh.size())
+		_veh = []
+		return true
+	game.set_selection(_veh)
+	_veh_target = main.world.grid.center(spot)
+	main.input_ctl.mouse_override = _veh_target
+	main.input_ctl._on_right_press()
+	main.input_ctl.mouse_override = Vector2(INF, INF)
+	return true
+
+
+func s18_vehicle_check() -> bool:
+	if _veh.size() < 3:
+		return true
+	var worst := INF
+	var arrived := 0
+	for i in _veh.size():
+		var a = _veh[i]
+		if not is_instance_valid(a):
+			continue
+		if a.state == Unit.S.IDLE:
+			arrived += 1
+		for j in range(i + 1, _veh.size()):
+			var b = _veh[j]
+			if not is_instance_valid(b):
+				continue
+			worst = minf(worst, a.position.distance_to(b.position))
+	if arrived < 3:
+		return false   # ainda viajando → tenta de novo
+	if worst < 20.0:
+		_check("formacao_veiculos", false, "sobrepostos: menor dist=%.1f" % worst)
+	else:
+		_check("formacao_veiculos", true, "menor dist=%.1f (min_d=22)" % worst)
 	return true
 
 
