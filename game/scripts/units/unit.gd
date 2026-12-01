@@ -308,6 +308,8 @@ func _wants_progress() -> bool:
 		S.MOVE, S.ATTACK_MOVE:
 			return true
 		S.ATTACK:
+			if attack_target == null or not is_instance_valid(attack_target):
+				return false
 			return not _in_reach()
 	return false
 
@@ -430,6 +432,8 @@ func _combat_tick(delta: float) -> void:
 			acquire_timer = 0.35
 			attack_target = world.acquire_target(self)
 		if attack_target == null:
+			if state == S.ATTACK:
+				state = S.IDLE
 			return
 
 	if not def.can_attack or attack_target == null:
@@ -486,8 +490,10 @@ func _apply_separation(_delta: float) -> void:
 			# "passando", então não há ninguém para ceder passagem).
 			var both_idle: bool = other.state == S.IDLE and other.path.is_empty()
 			if not both_idle and d >= min_d * 0.5:
-				# parada sendo atropelada por quem passa → não cede
-				strength = 0.0
+				# parada sendo atropelada por quem passa: cede DEVAGAR em vez
+				# de nunca — o log mostrava unidades paradas encostadas no
+				# coletor (gap 13 vs min 18) para sempre
+				strength = 0.3
 		if d < 0.001:
 			# empilhadas no MESMO ponto: direção própria por unidade, senão
 			# todas recebem o mesmo empurrão e nunca se separam
