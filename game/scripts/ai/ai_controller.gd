@@ -123,28 +123,15 @@ func _find_spot(building_id: String) -> Vector2i:
 				if absi(dx) != r and absi(dy) != r:
 					continue
 				var origin := Vector2i(home.x + dx, home.y + dy)
-				if _fits(origin, d):
+				if _fits(origin, building_id):
 					return origin
 	return Vector2i(-1, -1)
 
 
-func _fits(origin: Vector2i, d: BuildingDef) -> bool:
-	for x in range(d.size.x):
-		for y in range(d.size.y):
-			var c := Vector2i(origin.x + x, origin.y + y)
-			if not world.grid.inside(c):
-				return false
-			if not world.grid.is_walkable(c) or not world.grid.is_buildable(c):
-				return false
-	# build radius junto a algum prédio próprio
-	for x in range(origin.x - 1, origin.x + d.size.x + 1):
-		for y in range(origin.y - 1, origin.y + d.size.y + 1):
-			var c2 := Vector2i(x, y)
-			if not world.grid.inside(c2):
-				continue
-			if world.grid.occupier[world.grid.idx(c2.x, c2.y)] == 1:
-				return true
-	return false
+func _fits(origin: Vector2i, building_id: String) -> bool:
+	# usa a MESMA validação do jogador (footprint + build radius + anel de 1
+	# célula livre + nenhuma unidade em cima) — GDD 05 §3.2
+	return world.can_place(building_id, origin, 1)
 
 
 # ---------------------------------------------------------------------------

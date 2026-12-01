@@ -86,13 +86,24 @@ Estado global por jogador:
   Fábrica de Guerra outra) — fiel ao original: prédios de defesa também.
 - Prédios duplicados **aceleram**: `tempo_efetivo = tempo_base / min(qtd_produtoras, 4)`.
 
-### 3.2 Build radius
-- Placeholder só é válido se **toda** sua área estiver a ≤1 célula de um
-  prédio próprio, **sem colidir** com outro prédio/obstáculo.
-- Grid mostra **branco** = válido, **vermelho** = inválido (motivo exibido:
-  "Fora do alcance de construção" / "Bloqueado por terreno" / "Bloqueado por
-  unidade").
-- **Não** se constrói sobre prédios inimigos nem paredes.
+### 3.2 Build radius + espaçamento (revisão pós-teste de jogo)
+Duas regras novas, porque a anterior permitia prédios **encostados** e criava
+corredores de largura zero onde as unidades travavam:
+
+1. **Âncora (build radius):** precisa existir um prédio próprio a **até
+   2 células** do footprint. (Antes era 1; com a regra do gap de 1 célula as
+   duas se contradiziam e nada era colocável — âncora no 2º anel = gap de 1.)
+2. **Espaçamento:** o **anel de 1 célula ao redor do footprint deve ser
+   andável** — livre de outro prédio **e** de rocha. Isso garante que **sempre
+   dá para contornar qualquer prédio**. Fora do mapa é permitido (borda).
+
+- Placeholder mostra **branco** = válido, **vermelho** = inválido, com o motivo:
+  "Fora do mapa" / "Bloqueado por construção" / "Bloqueado por recurso" /
+  "Bloqueado por terreno" / "Fora do alcance de construção" /
+  "Sem espaço ao redor" / "Bloqueado por unidade".
+- **Não** se constrói sobre prédios inimigos, recursos ou paredes.
+- Se houver uma **unidade parada no footprint**, ela é deslocada para a célula
+  livre mais próxima do anel (em vez de recusar a construção).
 
 ### 3.3 Ciclo de vida do prédio
 ```

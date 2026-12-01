@@ -280,6 +280,7 @@ func spawn_building(building_id: String, pid: int, origin: Vector2i, complete: b
 	add_child(b)
 	buildings.append(b)
 	_mark_occupied(b)
+	evacuate_units(b.rect_cells())
 	if complete:
 		b.state = Building.S.ATIVO
 		b.hp = b.def.max_hp
@@ -287,33 +288,47 @@ func spawn_building(building_id: String, pid: int, origin: Vector2i, complete: b
 	return b
 
 
-func can_place(building_id: String, origin: Vector2i, pid: int = 0) -> bool:
-	var d = game.building_def(building_id)
-	if d == null:
-		return false
-	var cells := _rect_cells(origin, d.size)
-	for c in cells:
-		if not grid.inside(c):
-			return false
-		if not grid.is_buildable(c):
-			return false
-		if not grid.is_walkable(c):
-			return false
-	# build radius: ≤1 célula de prédio próprio (GDD 05 §3.2)
-	for c in _rect_cells(origin - Vector2i.ONE, d.size + Vector2i(2, 2)):
-		if not grid.inside(c):
+## Desloca para fora qualquer unidade que esteja dentro do footprint novo.
+## Evita erguer prédio em cima de uma unidade parada (ela nasceria presa).
+func evacuate_units(rect: Rect2i) -> void:
+	for u in units:
+		if not is_instance_valid(u) or not u.alive():
 			continue
-		# prédios próprios NÃO são andáveis — checar só o dono
-		if grid.occupier[grid.idx(c.x, c.y)] == pid:
-			return true
-	return false
+		if not rect.has_point(grid.cell_of(u.position)):
+			continue
+		var spot := grid.nearest_walkable(grid.cell_of(u.position), 8)
+		if spot.x < 0:
+			continue
+		u.position = grid.center(spot)
+		u.home_pos = u.position
+		match u.state:
+			Unit.S.MOVE:
+				u.order_move(u.move_target)
+			Unit.S.ATTACK_MOVE:
+				u.order_attack_move(u.move_target)
+			Unit.S.ATTACK:
+				if u.attack_target != null and is_instance_valid(u.attack_target):
+					u.order_attack(u.attack_target)
+				else:
+					u.order_stop()
+			_:
+				u.path = PackedVector2Array()
+				u.path_index = 0
 
 
-func placement_reason(origin: Vector2i, pid: int) -> String:
-	var d = game.building_def(ghost.id)
+## Valida a colocação. Devolve "" quando é possível, senão o motivo.
+## Regra central do MVP (GDD 05 §3.2):
+##  1. footprint livre (mapa, construção, recurso, terreno)
+##  2. dentro do build radius (≤1 célula de prédio próprio)
+##  3. ANEL de 1 célula ao redor andável -> sempre dá para contornar
+##  4. nenhuma unidade parada em cima
+func placement_issue(building_id: String, origin: Vector2i, pid: int) -> String:
+	var d: BuildingDef = game.building_def(building_id)
 	if d == null:
 		return "desconhecido"
-	for c in _rect_cells(origin, d.size):
+	var footprint: Array[Vector2i] = _rect_cells(origin, d.size)
+
+	for c in footprint:
 		if not grid.inside(c):
 			return "Fora do mapa"
 		if grid.occupier[grid.idx(c.x, c.y)] != -1:
@@ -322,13 +337,56 @@ func placement_reason(origin: Vector2i, pid: int) -> String:
 			return "Bloqueado por recurso"
 		if not grid.is_walkable(c):
 			return "Bloqueado por terreno"
-	# build radius
-	for c in _rect_cells(origin - Vector2i.ONE, d.size + Vector2i(2, 2)):
+
+	# âncora: prédio próprio a até 2 células. Precisa ser 2 (não 1) porque o
+	# anel de 1 célula já está exigido livre — com raio 1 as duas regras se
+	# contradiziam e nada era colocável. Gap de 1 célula = âncora no 2º anel.
+	var in_radius := false
+	for c in _rect_cells(origin - Vector2i(2, 2), d.size + Vector2i(4, 4)):
 		if not grid.inside(c):
 			continue
 		if grid.occupier[grid.idx(c.x, c.y)] == pid:
-			return ""
-	return "Fora do alcance de construção"
+			in_radius = true
+			break
+	if not in_radius:
+		return "Fora do alcance de construção"
+
+	# anel: 1 célula livre ao redor (fora do mapa é permitido — borda)
+	for c in _ring_cells(origin, d.size):
+		if not grid.inside(c):
+			continue
+		if not grid.is_walkable(c):
+			return "Sem espaço ao redor"
+
+	# unidade parada no footprint (só examina vizinhança, não o mapa inteiro)
+	var fp_center := Vector2(
+		(origin.x + d.size.x * 0.5) * Grid.CELL,
+		(origin.y + d.size.y * 0.5) * Grid.CELL)
+	var reach := Vector2(d.size).length() * Grid.CELL * 0.5 + 8.0
+	for u in neighbor_units(fp_center, reach):
+		if is_instance_valid(u) and u.alive() and footprint.has(grid.cell_of(u.position)):
+			return "Bloqueado por unidade"
+
+	return ""
+
+
+func can_place(building_id: String, origin: Vector2i, pid: int = 0) -> bool:
+	return placement_issue(building_id, origin, pid) == ""
+
+
+func placement_reason(origin: Vector2i, pid: int) -> String:
+	return placement_issue(ghost.id, origin, pid)
+
+
+## Células ao redor do footprint (o próprio footprint é excluído).
+func _ring_cells(origin: Vector2i, size: Vector2i) -> Array[Vector2i]:
+	var inner := Rect2i(origin, size)
+	var out: Array[Vector2i] = []
+	for c in _rect_cells(origin - Vector2i.ONE, size + Vector2i(2, 2)):
+		if inner.has_point(c):
+			continue
+		out.append(c)
+	return out
 
 
 func _rect_cells(origin: Vector2i, size: Vector2i) -> Array[Vector2i]:

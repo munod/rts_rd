@@ -18,12 +18,14 @@ var _steps: Array[String] = [
 	"s0_transformada", "s0a_fog", "s0b_cam_begin", "s0c_cam_pan",
 	"s1_select", "s1b_groups", "s2_move", "s2b_progress",
 	"s3_build", "s4_wait_build", "s5_place", "s6_sell",
+	"s12_spacing", "s13_evac", "s14_unstuck", "s14b_unstuck_check",
 	"s7_victory", "s8_done",
 ]
 var _target_world := Vector2.ZERO
 var _start_dist := 0.0
 var _placed_origin := Vector2i(-1, -1)
 var _cam_start := Vector2.ZERO
+var _test_unit = null
 var _cam_key_sent := false
 
 
@@ -262,6 +264,71 @@ func s6_sell() -> bool:
 			"antes=" + str(_sell_before) + " agora=" + str(count_now))
 		return true
 	return false
+
+
+# --- 12: prédio encostado no vizinho é recusado -------------------------------
+func s12_spacing() -> bool:
+	# (13,77) tem footprint livre e está no raio do QG, mas o anel encostaria
+	# no QG (15,76)-(16,77) -> a regra do gap de 1 célula deve recusar.
+	var reason: String = main.world.placement_issue("power", Vector2i(13, 77), 0)
+	_check("espacamento_recusa_encostado", reason != "" and reason != "Fora do mapa",
+		"motivo=" + reason)
+	var free_ok: bool = main.world.placement_issue("power", Vector2i(13, 77), 0) == ""
+	_check("espacamento_nao_libera_encostado", not free_ok, "")
+	return true
+
+
+# --- 13: construir em cima de unidade desloca a unidade ------------------------
+func s13_evac() -> bool:
+	var spot: Vector2i = main.world.grid.nearest_walkable(Vector2i(40, 60), 12)
+	if spot.x < 0:
+		_check("evacuacao_unidade", false, "sem célula livre de teste")
+		return true
+	var victims: Array = []
+	for u in main.world.units_of(0):
+		if is_instance_valid(u) and u.alive():
+			victims.append(u)
+			u.position = main.world.grid.center(spot)
+			break
+	if victims.is_empty():
+		_check("evacuacao_unidade", false, "sem unidade de teste")
+		return true
+	var u = victims[0]
+	main.world.spawn_building("power", 0, spot, true)
+	var cell_now: Vector2i = main.world.grid.cell_of(u.position)
+	var moved: bool = not Rect2i(spot, Vector2i(2, 2)).has_point(cell_now)
+	var standing: bool = main.world.grid.is_walkable(cell_now)
+	_check("evacuacao_unidade", moved and standing,
+		"célula=" + str(spot) + " -> " + str(cell_now))
+	return moved and standing
+
+
+# --- 14: unidade em MOVE com caminho vazio nunca fica presa -------------------
+func s14_unstuck() -> bool:
+	var units: Array = main.world.units_of(0)
+	for u in units:
+		if is_instance_valid(u) and u.alive() and not u.def.harvests:
+			_test_unit = u
+			break
+	if _test_unit == null:
+		_check("anti_travamento", false, "sem unidade de combate")
+		return true
+	# simula o estado que causava o bug: ordem de move sem caminho
+	_test_unit.path = PackedVector2Array()
+	_test_unit.path_index = 0
+	_test_unit.state = Unit.S.MOVE
+	_test_unit.move_target = _test_unit.position + Vector2(320, 0)
+	return true
+
+
+func s14b_unstuck_check() -> bool:
+	if not is_instance_valid(_test_unit):
+		return true
+	var trapped: bool = _test_unit.state == Unit.S.MOVE and _test_unit.path.is_empty()
+	if trapped:
+		return false   # ainda presa -> tenta de novo no próximo tick
+	_check("anti_travamento", true, "state=" + str(_test_unit.state))
+	return true
 
 
 # --- 7: condição de vitória ---------------------------------------------------

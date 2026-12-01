@@ -111,3 +111,7 @@ de prédio, venda de prédio, condição de vitória, unidades vivas.
 | `can_place` pulava células ocupadas (não-andáveis) | 1 | checar só `occupier` no build radius |
 | Mouse virtual não atualiza em headless | 1 | `mouse_override` no InputController |
 | Smoke: passos avançavam antes da hora | 1 | steps com retry/timeout |
+| Unidades travadas em "paredes invisíveis" (caminho vazio em MOVE = para sempre) | 1 | `_repath_or_stop` com 3 tentativas + IDLE, colisão pelo centro e `find_path` com candidatos alternativos |
+| Prédios podiam encostar → corredor de largura zero | 1 | anel de 1 célula livre obrigatório; build radius 1 → **2** (com gap de 1 as regras se contradiziam) |
+| Construção erguida em cima de unidade parada | 1 | `evacuate_units` desloca para o anel após o spawn |
+| `_fits()` da IA divergia da validação do jogador | 1 | IA passou a chamar `world.can_place()` |

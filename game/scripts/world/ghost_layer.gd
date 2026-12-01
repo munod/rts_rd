@@ -39,8 +39,8 @@ func _draw() -> void:
 
 func _ring_cells(d: BuildingDef) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for x in range(origin.x - 1, origin.x + d.size.x + 1):
-		for y in range(origin.y - 1, origin.y + d.size.y + 1):
+	for x in range(origin.x - 2, origin.x + d.size.x + 2):
+		for y in range(origin.y - 2, origin.y + d.size.y + 2):
 			out.append(Vector2i(x, y))
 	return out
 

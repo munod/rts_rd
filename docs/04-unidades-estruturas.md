@@ -108,7 +108,7 @@ Não há crítico nem aleatoriedade pesada — apenas ±10% para dar vida.
 | Propriedade | Valor |
 |---|---|
 | Tamanho | 2×2 células (Usina Avançada: 3×2) |
-| Build radius | ≤ 1 célula de qualquer prédio próprio |
+| Build radius | âncora a ≤ **2** células de prédio próprio + **gap de 1 célula livre** ao redor (ver `05-sistemas.md` §3.2) |
 | Exit points | 1 lado oposto ao acesso principal |
 | Rally point | definível com botão direito no prédio selecionado |
 | Sell | 50% do custo, animação de 2 s |

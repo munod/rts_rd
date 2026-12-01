@@ -75,6 +75,7 @@ var _shot_delay := -1.0
 
 func _process(delta: float) -> void:
 	_screenshot_tick(delta)
+	_autobase_tick(delta)
 	if OS.get_environment("RTS_DEBUG") != "1":
 		return
 	_dbg_timer -= delta
@@ -105,10 +106,14 @@ func _process(delta: float) -> void:
 				u.state, u.cargo, str(u.harvest_cell),
 				int(u.position.x), int(u.position.y),
 				"sim" if u.dock != null else "nao"]
-	print("[t=%5.1f] cr=%5d/%5d  pw=%3d/%3d  ud=%2d/%2d bd=%2d/%2d  harv=%d/%d  aiQ=%s  ore_left=%d" % [
+	var stuck_n := 0
+	for u in world.units:
+		if is_instance_valid(u) and u.state == Unit.S.MOVE and u.path.is_empty():
+			stuck_n += 1
+	print("[t=%5.1f] cr=%5d/%5d  pw=%3d/%3d  ud=%2d/%2d bd=%2d/%2d  harv=%d/%d  presas=%d  aiQ=%s  ore_left=%d" % [
 		g.elapsed, g.credits_of(0), g.credits_of(1),
 		g.power_of(0)["available"], g.power_of(1)["available"],
-		u0, u1, b0, b1, harv0, harv1, qtxt,
+		u0, u1, b0, b1, harv0, harv1, stuck_n, qtxt,
 		_world_resources()])
 	if hs != "":
 		print("        AIcoletor: " + hs)
@@ -147,6 +152,39 @@ func _world_resources() -> int:
 		if g.grid.resource[i] != 0:
 			total += g.grid.resource_amount[i]
 	return total
+
+
+# --- verificação visual de espaçamento (RTS_AUTOBASE=1) ----------------------
+var _ab_delay := 2.0
+var _ab_ids := ["pillbox", "turret", "silo", "barracks"]
+
+
+func _autobase_tick(delta: float) -> void:
+	if OS.get_environment("RTS_AUTOBASE") != "1":
+		return
+	_ab_delay -= delta
+	if _ab_delay > 0.0:
+		return
+	_ab_delay = 0.4
+	if _ab_ids.is_empty():
+		return
+	var id: String = _ab_ids.pop_front()
+	var home := Vector2i(15, 76)
+	for r in range(1, 24):
+		var found := false
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue
+				var c := Vector2i(home.x + dx, home.y + dy)
+				if world.can_place(id, c, 0):
+					world.spawn_building(id, 0, c, true)
+					found = true
+					break
+			if found:
+				break
+		if found:
+			break
 
 
 # --- captura de tela (RTS_SHOT=/caminho.png) ---------------------------------

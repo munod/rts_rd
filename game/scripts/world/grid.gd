@@ -160,10 +160,32 @@ func find_path(from: Vector2i, to: Vector2i) -> PackedVector2Array:
 
 	var cells := astar.get_id_path(start, goal)
 	if cells.is_empty():
-		return PackedVector2Array()
+		# destino inalcançável (bolsão/plantação bloqueada): tenta vizinhança
+		for alt in alternative_goals(goal, 6):
+			cells = astar.get_id_path(start, alt)
+			if not cells.is_empty():
+				break
+		if cells.is_empty():
+			return PackedVector2Array()
 	var out := PackedVector2Array()
 	for c in cells:
 		out.append(center(c))
+	return out
+
+
+## Células andáveis próximas do destino, da mais próxima para a mais distante.
+func alternative_goals(goal: Vector2i, max_candidates: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for r in range(1, 7):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue
+				var c := Vector2i(goal.x + dx, goal.y + dy)
+				if is_walkable(c):
+					out.append(c)
+					if out.size() >= max_candidates:
+						return out
 	return out
 
 

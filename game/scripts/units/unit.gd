@@ -33,6 +33,9 @@ var facing := 1.0
 var _harvest_idle_timer := 0.0
 var _harvest_acc := 0.0
 var _deposit_timer := 0.0
+## tentativas de recaminhar antes de desistir da ordem
+var _retries := 0
+var _msg_cd := 0.0
 
 var world = null
 var game = null
@@ -140,6 +143,7 @@ func set_path_to(pos: Vector2) -> void:
 		return
 	path = p
 	path_index = 0
+	_retries = 0
 
 
 # ---------------------------------------------------------------------------
@@ -150,6 +154,7 @@ func _physics_process(delta: float) -> void:
 		return
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	acquire_timer -= delta
+	_msg_cd = maxf(0.0, _msg_cd - delta)
 
 	match state:
 		S.HARVEST:
@@ -173,9 +178,7 @@ func _physics_process(delta: float) -> void:
 
 func _move_tick(delta: float) -> void:
 	if path.is_empty() or path_index >= path.size():
-		if state == S.ATTACK_MOVE:
-			# chegou ao destino: vira guarda
-			state = S.IDLE
+		_on_path_exhausted()
 		return
 
 	var goal := path[path_index]
@@ -184,15 +187,33 @@ func _move_tick(delta: float) -> void:
 	var step := def.speed * Grid.CELL * delta
 
 	if dist <= step:
+		if not _can_stand(goal):
+			# célula do caminho ficou bloqueada (prédio novo) → recalcula
+			_repath_or_stop()
+			return
 		position = goal
 		path_index += 1
 		if path_index >= path.size():
+			_retries = 0
 			if state == S.MOVE:
 				state = S.IDLE
 				home_pos = position
 			queue_redraw()
 	else:
-		position += to / dist * step
+		var next := position + to / dist * step
+		if _can_stand(next):
+			position = next
+		else:
+			# corte de canto contra prédio/rocha: desliza no eixo livre
+			var slide_x := Vector2(next.x, position.y)
+			var slide_y := Vector2(position.x, next.y)
+			if _can_stand(slide_x):
+				position = slide_x
+			elif _can_stand(slide_y):
+				position = slide_y
+			else:
+				_repath_or_stop()
+				return
 		facing = signf(to.x) if absf(to.x) > 0.5 else facing
 
 	# detecção de "preso"
@@ -201,14 +222,60 @@ func _move_tick(delta: float) -> void:
 		stuck_timer = 0.0
 	else:
 		stuck_timer += delta
-		if stuck_timer > 2.0 and path.size() > 0:
-			# recalcula uma vez; se falhar, para
-			stuck_timer = 0.0
-			var target := path[path.size() - 1]
-			path = PackedVector2Array()
-			set_path_to(target)
+		if stuck_timer > 2.0:
+			_repath_or_stop()
 
 	queue_redraw()
+
+
+## O centro da unidade só pode estar em célula andável (sem atravessar paredes).
+func _can_stand(pos: Vector2) -> bool:
+	return world.grid.is_walkable(world.grid.cell_of(pos))
+
+
+## Caminho acabou/falhou: em MOVE tenta de novo e, se desistir, volta a IDLE.
+func _on_path_exhausted() -> void:
+	match state:
+		S.MOVE:
+			_repath_or_stop()
+		S.ATTACK_MOVE:
+			# chegou ao destino: vira guarda
+			state = S.IDLE
+		S.ATTACK:
+			if attack_target != null and is_instance_valid(attack_target):
+				set_path_to(attack_target.position)
+
+
+## Recalcula até 3 vezes; se falhar, larga a ordem em vez de ficar travada.
+func _repath_or_stop() -> void:
+	stuck_timer = 0.0
+	path = PackedVector2Array()
+	path_index = 0
+
+	var target := move_target
+	if _retries < 3 and state == S.MOVE and target != Vector2.ZERO:
+		set_path_to(target)
+		if not path.is_empty():
+			_retries = 0
+			return
+	elif _retries < 3 and state == S.ATTACK and attack_target != null \
+			and is_instance_valid(attack_target):
+		set_path_to(attack_target.position)
+		if not path.is_empty():
+			_retries = 0
+			return
+
+	_retries += 1
+	if _retries < 3:
+		return
+
+	_retries = 0
+	path = PackedVector2Array()
+	path_index = 0
+	state = S.IDLE
+	if owner_id == 0 and _msg_cd <= 0.0 and game != null:
+		_msg_cd = 6.0
+		game.notify("Não consigo chegar ao destino", "error")
 
 
 func _combat_tick(delta: float) -> void:
