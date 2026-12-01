@@ -207,6 +207,12 @@ func _apply_margin(c: Control, m: int) -> void:
 	c.offset_bottom = -m
 
 
+## nome curto do botão (a sidebar é estreita); cai no nome completo.
+func _short(d) -> String:
+	var s: String = d.short_name
+	return d.display_name if s == "" else s
+
+
 func _mode_button(text: String, kind: String) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -233,6 +239,11 @@ func _create_build_buttons() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", BTN_FONT)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.icon = SpriteBank.icon_texture(id)
+		if b.icon != null:
+			b.expand_icon = false
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.tooltip_text = d.display_name
 		b.pressed.connect(_on_build_pressed.bind(id))
 		b.gui_input.connect(_on_build_input.bind(id))
 		build_box.add_child(b)
@@ -250,6 +261,11 @@ func _create_unit_buttons() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", BTN_FONT)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.icon = SpriteBank.icon_texture(id)
+		if b.icon != null:
+			b.expand_icon = false
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.tooltip_text = d.display_name
 		b.pressed.connect(_on_unit_pressed.bind(id))
 		b.gui_input.connect(_on_unit_input.bind(id))
 		unit_box.add_child(b)
@@ -357,7 +373,7 @@ func _refresh(force := false) -> void:
 		var d: BuildingDef = game.building_def(id)
 		var reason = game.building_unlocked(0, id)
 		var afford = game.credits_of(0) >= d.cost
-		var label := "%s\n$%d" % [d.display_name, d.cost]
+		var label := "%s\n$%d" % [_short(d), d.cost]
 		if q != null and q["id"] == id:
 			if q["ready"]:
 				label = "%s\nPRONTO" % d.display_name
@@ -373,9 +389,9 @@ func _refresh(force := false) -> void:
 		var unlocked = game.unit_unlocked(0, id)
 		var afford2 = game.credits_of(0) >= d2.cost
 		var n := build.queued_count(0, id)
-		var label2 := "%s\n$%d" % [d2.display_name, d2.cost]
+		var label2 := "%s\n$%d" % [_short(d2), d2.cost]
 		if n > 0:
-			label2 = "%s ×%d\n$%d" % [d2.display_name, n, d2.cost]
+			label2 = "%s ×%d\n$%d" % [_short(d2), n, d2.cost]
 		b2.text = label2
 		b2.disabled = not unlocked or not afford2
 		b2.modulate = Color.WHITE if afford2 else Color(1, 0.55, 0.55)
@@ -607,13 +623,23 @@ class Minimap extends Control:
 	func _process(_d: float) -> void:
 		queue_redraw()
 
-	func _map_scale() -> Vector2:
-		return Vector2(size.x / float(World.W), size.y / float(World.H))
+	## escala uniforme: o minimapa é letterboxed e nunca distorce o mapa
+	func _map_scale() -> float:
+		return minf(size.x / float(World.W), size.y / float(World.H))
+
+	func _map_offset() -> Vector2:
+		var s := _map_scale()
+		return Vector2((size.x - World.W * s) * 0.5, (size.y - World.H * s) * 0.5)
+
+	func _world_at(pos: Vector2) -> Vector2:
+		var s := _map_scale()
+		return ((pos - _map_offset()) / s) * Grid.CELL
 
 	func _draw() -> void:
 		if world == null:
 			return
 		var s := _map_scale()
+		var off := _map_offset()
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#1B2A19"), true)
 		# terreno escurecido
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.16, 0.1, 0.5), true)
@@ -625,7 +651,8 @@ class Minimap extends Control:
 			var x := i % g.width
 			var y := int(i / g.width)
 			var col := Color("#C9A227") if g.resource[i] == 1 else Color("#C77DFF")
-			draw_rect(Rect2(Vector2(x, y) * s, s * 1.4), col, true)
+			var rs := maxf(s * 1.4, 1.0)
+			draw_rect(Rect2(off + Vector2(x, y) * s, Vector2(rs, rs)), col, true)
 		# prédios
 		for b in world.buildings:
 			if not is_instance_valid(b) or not b.alive():
@@ -634,7 +661,7 @@ class Minimap extends Control:
 				continue
 			var col2 := Color("#4D90FE") if b.owner_id == 0 else Color("#EF5350")
 			var o: Vector2i = b.cell_origin
-			draw_rect(Rect2(Vector2(o.x, o.y) * s, Vector2(b.def.size) * s), col2, true)
+			draw_rect(Rect2(off + Vector2(o.x, o.y) * s, Vector2(b.def.size) * s), col2, true)
 		# unidades
 		for u in world.units:
 			if not is_instance_valid(u) or not u.alive():
@@ -643,12 +670,12 @@ class Minimap extends Control:
 				continue
 			var cell = u.position / Grid.CELL
 			var col3 := Color("#4D90FE") if u.owner_id == 0 else Color("#EF5350")
-			draw_rect(Rect2(cell * s, Vector2.ONE * 2.0), col3, true)
+			draw_rect(Rect2(off + cell * s, Vector2.ONE * maxf(s * 2.0, 1.5)), col3, true)
 		# retângulo da câmera
 		if camera != null:
 			var vp = get_viewport_rect().size / camera.zoom
 			var tl = camera.position / Grid.CELL
-			draw_rect(Rect2(tl * s, vp / Grid.CELL * s), Color(1, 1, 1, 0.8), false, 1.0)
+			draw_rect(Rect2(off + tl * s, vp / Grid.CELL * s), Color(1, 1, 1, 0.8), false, 1.0)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.8), false, 1.0)
 
 	func _gui_input(event: InputEvent) -> void:
@@ -657,10 +684,7 @@ class Minimap extends Control:
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
 			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-				var rel := mb.position / size
-				var cell := Vector2(rel.x * World.W, rel.y * World.H)
-				camera.focus_on(cell * Grid.CELL)
+				camera.focus_on(_world_at(mb.position))
 				accept_event()
 		elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-			var rel2 = event.position / size
-			camera.focus_on(Vector2(rel2.x * World.W, rel2.y * World.H) * Grid.CELL)
+			camera.focus_on(_world_at(event.position))

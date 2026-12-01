@@ -5,6 +5,8 @@ class_name BuildingDef
 
 @export var id: String = ""
 @export var display_name: String = ""
+## nome curto para o botão da sidebar (caixa estreita)
+@export var short_name: String = ""
 @export var faction: String = ""          # "" = compartilhado
 @export var kind: String = "base"         # base | defense | wall
 

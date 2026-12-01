@@ -15,6 +15,16 @@
       "asset_id": "bcf71640-b06f-4977-9d45-5c24fc555261",
       "sha12": "b6704a824739",
       "label": "soldado rocket"
+    },
+    {
+      "asset_id": "61ff40c4-638a-4b99-8cd4-1aa689c521f4",
+      "sha12": "c33268bf165e",
+      "label": "folha 2x2 de terreno (grama/terra/estrada/rocha)"
+    },
+    {
+      "asset_id": "b60e23b8-584b-4875-bfbe-ff9da349e76b",
+      "sha12": "1a590707faf5",
+      "label": "tile de rocha sem emenda"
     }
   ]
 }

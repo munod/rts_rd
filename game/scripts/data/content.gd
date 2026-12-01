@@ -34,14 +34,14 @@ static func units() -> Dictionary:
 
 	# --- Compartilhadas -----------------------------------------------------
 	u["engineer"] = _unit({
-		"id": "engineer", "display_name": "Engenheiro", "kind": "special",
+		"id": "engineer", "short_name": "Engenheiro", "display_name": "Engenheiro", "kind": "special",
 		"role": "engineer", "cost": 500, "build_time": 5.0, "max_hp": 75.0,
 		"speed": 4.0, "sight": 5.0, "can_attack": false, "weapon": "none",
 		"armor": "none", "is_infantry": true,
 	})
 
 	u["rocket"] = _unit({
-		"id": "rocket", "display_name": "Soldado Rocket", "kind": "infantry",
+		"id": "rocket", "short_name": "Rocket", "display_name": "Soldado Rocket", "kind": "infantry",
 		"role": "anti_tank", "cost": 300, "build_time": 6.0, "max_hp": 50.0,
 		"speed": 3.0, "sight": 5.0, "can_attack": true,
 		"attack_range": 6.0, "damage": 30.0, "cooldown": 4.0,
@@ -49,7 +49,7 @@ static func units() -> Dictionary:
 	})
 
 	u["harvester"] = _unit({
-		"id": "harvester", "display_name": "Caminhão Coletor", "kind": "harvester",
+		"id": "harvester", "short_name": "Coletor", "display_name": "Caminhão Coletor", "kind": "harvester",
 		"role": "harvester", "cost": 900, "build_time": 12.0, "max_hp": 500.0,
 		"speed": 6.0, "sight": 5.0, "can_attack": false, "weapon": "none",
 		"armor": "heavy", "harvests": true, "carry_capacity": 500,
@@ -58,7 +58,7 @@ static func units() -> Dictionary:
 
 	# --- Aliados ------------------------------------------------------------
 	u["rifle_allied"] = _unit({
-		"id": "rifle_allied", "display_name": "Fuzileiro", "faction": FACTION_ALLIED,
+		"id": "rifle_allied", "short_name": "Fuzileiro", "display_name": "Fuzileiro", "faction": FACTION_ALLIED,
 		"kind": "infantry", "role": "rifleman", "cost": 100, "build_time": 3.0,
 		"max_hp": 50.0, "speed": 4.0, "sight": 5.0, "can_attack": true,
 		"attack_range": 4.0, "damage": 8.0, "cooldown": 1.0,
@@ -66,14 +66,14 @@ static func units() -> Dictionary:
 	})
 
 	u["medic"] = _unit({
-		"id": "medic", "display_name": "Médico", "faction": FACTION_ALLIED,
+		"id": "medic", "short_name": "Médico", "display_name": "Médico", "faction": FACTION_ALLIED,
 		"kind": "infantry", "role": "support", "cost": 800, "build_time": 8.0,
 		"max_hp": 60.0, "speed": 3.0, "sight": 5.0, "can_attack": false,
 		"weapon": "none", "armor": "none", "is_infantry": true,
 	})
 
 	u["light_tank"] = _unit({
-		"id": "light_tank", "display_name": "Tanque Leve", "faction": FACTION_ALLIED,
+		"id": "light_tank", "short_name": "Tq. Leve", "display_name": "Tanque Leve", "faction": FACTION_ALLIED,
 		"kind": "vehicle", "role": "scout_tank", "cost": 700, "build_time": 8.0,
 		"max_hp": 300.0, "speed": 9.0, "sight": 6.0, "can_attack": true,
 		"attack_range": 5.0, "damage": 25.0, "cooldown": 2.5,
@@ -81,7 +81,7 @@ static func units() -> Dictionary:
 	})
 
 	u["medium_tank"] = _unit({
-		"id": "medium_tank", "display_name": "Tanque Médio", "faction": FACTION_ALLIED,
+		"id": "medium_tank", "short_name": "Tq. Médio", "display_name": "Tanque Médio", "faction": FACTION_ALLIED,
 		"kind": "vehicle", "role": "main_tank", "cost": 800, "build_time": 10.0,
 		"max_hp": 400.0, "speed": 8.0, "sight": 6.0, "can_attack": true,
 		"attack_range": 5.0, "damage": 40.0, "cooldown": 3.5,
@@ -90,7 +90,7 @@ static func units() -> Dictionary:
 
 	# --- Soviéticos ---------------------------------------------------------
 	u["rifle_soviet"] = _unit({
-		"id": "rifle_soviet", "display_name": "Fuzileiro", "faction": FACTION_SOVIET,
+		"id": "rifle_soviet", "short_name": "Fuzileiro", "display_name": "Fuzileiro", "faction": FACTION_SOVIET,
 		"kind": "infantry", "role": "rifleman", "cost": 100, "build_time": 3.0,
 		"max_hp": 50.0, "speed": 4.0, "sight": 5.0, "can_attack": true,
 		"attack_range": 4.0, "damage": 10.0, "cooldown": 1.1,
@@ -98,7 +98,7 @@ static func units() -> Dictionary:
 	})
 
 	u["dog"] = _unit({
-		"id": "dog", "display_name": "Cão de Ataque", "faction": FACTION_SOVIET,
+		"id": "dog", "short_name": "Cão", "display_name": "Cão de Ataque", "faction": FACTION_SOVIET,
 		"kind": "infantry", "role": "anti_infantry", "cost": 200, "build_time": 4.0,
 		"max_hp": 40.0, "speed": 6.0, "sight": 6.0, "can_attack": true,
 		"attack_range": 1.0, "damage": 0.0, "cooldown": 1.5,
@@ -107,7 +107,7 @@ static func units() -> Dictionary:
 	})
 
 	u["heavy_tank"] = _unit({
-		"id": "heavy_tank", "display_name": "Tanque Pesado", "faction": FACTION_SOVIET,
+		"id": "heavy_tank", "short_name": "Tq. Pesado", "display_name": "Tanque Pesado", "faction": FACTION_SOVIET,
 		"kind": "vehicle", "role": "main_tank", "cost": 950, "build_time": 14.0,
 		"max_hp": 600.0, "speed": 6.0, "sight": 6.0, "can_attack": true,
 		"attack_range": 5.0, "damage": 55.0, "cooldown": 4.5,
@@ -124,60 +124,60 @@ static func buildings() -> Dictionary:
 	var b := {}
 
 	b["conyard"] = _building({
-		"id": "conyard", "display_name": "QG de Construção", "kind": "base",
+		"id": "conyard", "short_name": "QG", "display_name": "QG de Construção", "kind": "base",
 		"cost": 2500, "build_time": 0.0, "max_hp": 1000.0, "power": 0,
 		"size": Vector2i(2, 2), "sight": 6.0, "requires": [],
 		"produces": [], "production_speed": 1.0,
 	})
 
 	b["power"] = _building({
-		"id": "power", "display_name": "Usina de Energia", "kind": "base",
+		"id": "power", "short_name": "Usina", "display_name": "Usina de Energia", "kind": "base",
 		"cost": 300, "build_time": 8.0, "max_hp": 400.0, "power": 100,
 		"size": Vector2i(2, 2), "sight": 4.0, "requires": ["conyard"],
 	})
 
 	b["apower"] = _building({
-		"id": "apower", "display_name": "Usina Avançada", "kind": "base",
+		"id": "apower", "short_name": "Usina Av.", "display_name": "Usina Avançada", "kind": "base",
 		"cost": 500, "build_time": 13.0, "max_hp": 700.0, "power": 200,
 		"size": Vector2i(3, 2), "sight": 4.0, "requires": ["power"],
 	})
 
 	b["refinery"] = _building({
-		"id": "refinery", "display_name": "Refinaria", "kind": "base",
+		"id": "refinery", "short_name": "Refinaria", "display_name": "Refinaria", "kind": "base",
 		"cost": 2000, "build_time": 25.0, "max_hp": 900.0, "power": -30,
 		"size": Vector2i(2, 2), "sight": 6.0, "requires": ["power"],
 		"storage": 2000,
 	})
 
 	b["barracks"] = _building({
-		"id": "barracks", "display_name": "Barracas", "kind": "base",
+		"id": "barracks", "short_name": "Barracas", "display_name": "Barracas", "kind": "base",
 		"cost": 300, "build_time": 8.0, "max_hp": 800.0, "power": -20,
 		"size": Vector2i(2, 2), "sight": 5.0, "requires": ["power"],
 		"produces": ["rifle_allied", "rifle_soviet", "rocket", "medic", "engineer"],
 	})
 
 	b["warfactory"] = _building({
-		"id": "warfactory", "display_name": "Fábrica de Guerra", "kind": "base",
+		"id": "warfactory", "short_name": "Fábrica", "display_name": "Fábrica de Guerra", "kind": "base",
 		"cost": 2000, "build_time": 25.0, "max_hp": 1000.0, "power": -30,
 		"size": Vector2i(2, 2), "sight": 4.0, "requires": ["refinery"],
 		"produces": ["harvester", "light_tank", "medium_tank", "heavy_tank"],
 	})
 
 	b["radar"] = _building({
-		"id": "radar", "display_name": "Radar Dome", "kind": "base",
+		"id": "radar", "short_name": "Radar", "display_name": "Radar Dome", "kind": "base",
 		"cost": 1000, "build_time": 18.0, "max_hp": 1000.0, "power": -40,
 		"size": Vector2i(2, 2), "sight": 8.0, "requires": ["refinery"],
 	})
 
 	b["silo"] = _building({
-		"id": "silo", "display_name": "Silo de Minério", "kind": "base",
+		"id": "silo", "short_name": "Silo", "display_name": "Silo de Minério", "kind": "base",
 		"cost": 150, "build_time": 4.0, "max_hp": 300.0, "power": -10,
 		"size": Vector2i(2, 2), "sight": 4.0, "requires": ["refinery"],
 		"storage": 1500,
 	})
 
 	b["kennel"] = _building({
-		"id": "kennel", "display_name": "Canil", "faction": FACTION_SOVIET,
+		"id": "kennel", "short_name": "Canil", "display_name": "Canil", "faction": FACTION_SOVIET,
 		"kind": "base", "cost": 200, "build_time": 5.0, "max_hp": 400.0,
 		"power": -10, "size": Vector2i(2, 2), "sight": 4.0,
 		"requires": ["barracks"], "produces": ["dog"],
@@ -185,7 +185,7 @@ static func buildings() -> Dictionary:
 
 	# --- Defesas ------------------------------------------------------------
 	b["pillbox"] = _building({
-		"id": "pillbox", "display_name": "Pillbox", "faction": FACTION_ALLIED,
+		"id": "pillbox", "short_name": "Pillbox", "display_name": "Pillbox", "faction": FACTION_ALLIED,
 		"kind": "defense", "cost": 400, "build_time": 10.0, "max_hp": 400.0,
 		"power": -15, "size": Vector2i(2, 2), "sight": 5.0,
 		"requires": ["barracks"], "is_defense": true,
@@ -194,7 +194,7 @@ static func buildings() -> Dictionary:
 	})
 
 	b["turret"] = _building({
-		"id": "turret", "display_name": "Turret", "faction": FACTION_ALLIED,
+		"id": "turret", "short_name": "Turret", "display_name": "Turret", "faction": FACTION_ALLIED,
 		"kind": "defense", "cost": 600, "build_time": 15.0, "max_hp": 400.0,
 		"power": -40, "size": Vector2i(2, 2), "sight": 6.0,
 		"requires": ["barracks"], "is_defense": true,
@@ -203,7 +203,7 @@ static func buildings() -> Dictionary:
 	})
 
 	b["flametower"] = _building({
-		"id": "flametower", "display_name": "Torre de Chamas", "faction": FACTION_SOVIET,
+		"id": "flametower", "short_name": "Chamas", "display_name": "Torre de Chamas", "faction": FACTION_SOVIET,
 		"kind": "defense", "cost": 600, "build_time": 15.0, "max_hp": 400.0,
 		"power": -20, "size": Vector2i(2, 2), "sight": 5.0,
 		"requires": ["barracks"], "is_defense": true,
@@ -212,7 +212,7 @@ static func buildings() -> Dictionary:
 	})
 
 	b["tesla"] = _building({
-		"id": "tesla", "display_name": "Tesla Coil", "faction": FACTION_SOVIET,
+		"id": "tesla", "short_name": "Tesla", "display_name": "Tesla Coil", "faction": FACTION_SOVIET,
 		"kind": "defense", "cost": 1200, "build_time": 30.0, "max_hp": 400.0,
 		"power": -75, "size": Vector2i(2, 2), "sight": 7.0,
 		"requires": ["radar"], "is_defense": true,

@@ -3,6 +3,7 @@ extends Node
 ## Cache em memória; um PNG ausente cai no desenho procedural (placeholder).
 
 var _units: Dictionary = {}
+var _icons: Dictionary = {}
 var _buildings: Dictionary = {}
 var _radii: Dictionary = {}
 
@@ -13,6 +14,18 @@ func unit_texture(id: String) -> Texture2D:
 
 func building_texture(id: String) -> Texture2D:
 	return _lookup(_buildings, "res://assets/sprites/buildings/%s.png" % id)
+
+
+## Ícone 24×24 aparado (unidades e construções), para a sidebar.
+func icon_texture(id: String) -> Texture2D:
+	if _icons.has(id):
+		return _icons[id]
+	var path := "res://assets/sprites/icons/%s.png" % id
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		tex = load(path)
+	_icons[id] = tex
+	return tex
 
 
 func _lookup(cache: Dictionary, path: String) -> Texture2D:

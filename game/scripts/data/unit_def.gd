@@ -5,6 +5,8 @@ class_name UnitDef
 
 @export var id: String = ""
 @export var display_name: String = ""
+## nome curto para o botão da sidebar (caixa estreita)
+@export var short_name: String = ""
 ## "" = compartilhado entre facções
 @export var faction: String = ""
 ## infantry | vehicle | harvester | special

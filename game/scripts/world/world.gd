@@ -47,6 +47,17 @@ const COLORS := {
 	"shadow": Color("#33452F"),
 }
 
+## materiais de terreno (índice do tile em assets/sprites/terrain/)
+const MAT_GRASS := 0
+const MAT_DIRT := 1
+const MAT_ROAD := 2
+const MAT_ROCK := 3
+const MAT_NAMES := ["grass", "dirt", "road", "rock"]
+## variantes de cor por material (road é uniforme)
+const MAT_VARIANTS := [4, 4, 1, 4]
+
+var _tile_cache: Dictionary = {}
+
 
 func _ready() -> void:
 	rng.seed = 20261130
@@ -74,7 +85,11 @@ func generate() -> void:
 	grid.setup(W, H)
 	_init_fog()
 
-	var img := Image.create(W, H, false, Image.FORMAT_RGB8)
+	# material por célula: 0 grama, 1 terra, 2 estrada, 3 rocha
+	var mat := PackedByteArray()
+	mat.resize(W * H)
+	mat.fill(MAT_GRASS)
+
 	var base_fields := [
 		{"c": Vector2i(8, 68), "r": 5, "kind": 1},
 		{"c": Vector2i(119, 27), "r": 5, "kind": 1},
@@ -86,39 +101,25 @@ func generate() -> void:
 
 	var base_centers := [Vector2i(15, 77), Vector2i(112, 15)]
 
-	# 1. terreno base
-	for y in H:
-		for x in W:
-			var n := absi(hash(Vector2i(x, y))) % 100
-			var c: Color
-			if n < 40:
-				c = COLORS["grass_a"]
-			elif n < 70:
-				c = COLORS["grass_b"]
-			else:
-				c = COLORS["grass_c"]
-			img.set_pixel(x, y, c)
-
-	# 2. estradas em cruz
+	# 1. estradas em cruz + trilha diagonal
 	for x in W:
 		for y in [48, 49, 50]:
-			img.set_pixel(x, y, COLORS["road"])
+			mat[grid.idx(x, y)] = MAT_ROAD
 	for y in H:
 		for x in [64, 65, 66]:
-			img.set_pixel(x, y, COLORS["road"])
+			mat[grid.idx(x, y)] = MAT_ROAD
 	for i in range(1, W + H):
 		var x2 := i
 		var y2 := int(i * 0.35)
 		if x2 < W and y2 < H:
-			img.set_pixel(x2, y2, COLORS["dirt"])
+			mat[grid.idx(x2, y2)] = MAT_DIRT
 	for i in W:
 		for j in H:
-			var cx := grid.idx(i, j)
 			# custo menor na estrada (GDD 05 §1)
 			if (j >= 48 and j <= 50) or (i >= 64 and i <= 66):
 				grid.set_cost(Vector2i(i, j), 0.8)
 
-	# 3. obstáculos (rochas/árvores)
+	# 2. obstáculos (rochas/árvores)
 	for i in 420:
 		var x := rng.randi_range(1, W - 2)
 		var y := rng.randi_range(1, H - 2)
@@ -139,9 +140,9 @@ func generate() -> void:
 					continue
 				grid.set_walkable(c2, false)
 				grid.set_buildable(c2, false)
-				img.set_pixel(c2.x, c2.y, COLORS["rock"] if (dx + dy) % 2 == 0 else COLORS["rock_dark"])
+				mat[grid.idx(c2.x, c2.y)] = MAT_ROCK
 
-	# 4. obstáculos/bloqueio dos campos de recurso
+	# 3. campos de recurso (bloqueio lógico, sem pixel)
 	for f in base_fields:
 		var center: Vector2i = f["c"]
 		var radius: int = f["r"]
@@ -161,15 +162,14 @@ func generate() -> void:
 					continue
 				grid.set_resource(c, kind, amount)
 
-	# 5. terreno livre para construção fora dos obstáculos
+	# 4. terreno livre para construção fora dos obstáculos
 	for y in H:
 		for x in W:
 			var c := Vector2i(x, y)
 			grid.set_buildable(c, grid.is_walkable(c) and grid.resource_at(c) == 0)
 
-	var tex := ImageTexture.create_from_image(img)
-	terrain_sprite.texture = tex
-	terrain_sprite.scale = Vector2(Grid.CELL, Grid.CELL)
+	# 5. assa o terreno em resolução cheia (1 px de textura = 1 px de tela)
+	_bake_terrain(mat)
 	ore_layer.queue_redraw()
 
 
@@ -202,10 +202,59 @@ func _init_fog() -> void:
 	cell_visible.resize(n)
 	cell_visible.fill(0)
 	vision_img = Image.create(W, H, false, Image.FORMAT_RGBA8)
-	vision_img.fill(Color(0, 0, 0, 0.88))
+	vision_img.fill(Color(0, 0, 0, 0.96))
 	vision_tex = ImageTexture.create_from_image(vision_img)
 	fog_sprite.texture = vision_tex
 	fog_sprite.scale = Vector2(Grid.CELL, Grid.CELL)
+
+
+## Assa o mapa em resolução cheia: cada célula recebe um tile 16×16 real,
+## então a tela mostra textura de verdade em vez de um bloco de cor chapado.
+func _bake_terrain(mat: PackedByteArray) -> void:
+	var out := Image.create(W * Grid.CELL, H * Grid.CELL, false, Image.FORMAT_RGBA8)
+	var cell := Rect2i(0, 0, Grid.CELL, Grid.CELL)
+	for y in H:
+		var row := y * W
+		for x in W:
+			var m := mat[row + x]
+			var variant := 0
+			if m != MAT_ROAD:
+				variant = absi(hash(Vector2i(x, y))) % MAT_VARIANTS[m]
+			var tile := _tile_image(m, variant)
+			if tile != null:
+				out.blit_rect(tile, cell, Vector2i(x * Grid.CELL, y * Grid.CELL))
+	terrain_sprite.texture = ImageTexture.create_from_image(out)
+	terrain_sprite.scale = Vector2.ONE
+	terrain_sprite.centered = false
+
+
+## Carrega (com cache) um tile 16×16; se o PNG faltar, devolve um fallback liso.
+func _tile_image(m: int, variant: int) -> Image:
+	var path := "res://assets/sprites/terrain/%s_%d.png" % [MAT_NAMES[m], variant]
+	if _tile_cache.has(path):
+		return _tile_cache[path]
+	var img: Image = null
+	if ResourceLoader.exists(path):
+		var tex = load(path)
+		if tex != null:
+			img = tex.get_image()
+			if img != null:
+				if img.is_compressed():
+					img.decompress()
+				img.convert(Image.FORMAT_RGBA8)
+	if img == null:
+		img = Image.create(Grid.CELL, Grid.CELL, false, Image.FORMAT_RGBA8)
+		var fallback: Color = COLORS["grass_a"]
+		match m:
+			MAT_DIRT:
+				fallback = COLORS["dirt"]
+			MAT_ROAD:
+				fallback = COLORS["road"]
+			MAT_ROCK:
+				fallback = COLORS["rock"]
+		img.fill(fallback)
+	_tile_cache[path] = img
+	return img
 
 
 # ---------------------------------------------------------------------------
@@ -434,7 +483,7 @@ func _rebuild_fog(sources: Array) -> void:
 				cell_visible[i] = 1
 				seen[i] = 1
 
-	var unseen := Color(0, 0, 0, 0.9)
+	var unseen := Color(0, 0, 0, 0.96)
 	var memory := Color(0, 0, 0, 0.45)
 	var clear := Color(0, 0, 0, 0)
 	for y in H:
