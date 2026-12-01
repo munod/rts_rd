@@ -85,6 +85,46 @@ func alive() -> bool:
 	return state != S.DEAD
 
 
+func state_name() -> String:
+	match state:
+		S.IDLE:
+			return "IDLE"
+		S.MOVE:
+			return "MOVE"
+		S.ATTACK_MOVE:
+			return "ATKMOVE"
+		S.ATTACK:
+			return "ATK"
+		S.HARVEST:
+			return "HARVEST"
+		S.RETURN:
+			return "RETURN"
+		S.DEAD:
+			return "DEAD"
+	return "?"
+
+
+## Comportamento suspeito para o PathLog ("por que essa unidade parece presa?").
+func suspicion() -> String:
+	if state == S.DEAD or world == null:
+		return ""
+	if _retries > 0:
+		if state == S.RETURN or state == S.HARVEST:
+			return "coletor tentativas=%d" % _retries
+		return "tentativas_esgotadas=%d alvo=(%d,%d)" % [
+			_retries, int(move_target.x), int(move_target.y)]
+	if (state == S.MOVE or state == S.ATTACK_MOVE) and stuck_timer > 1.5:
+		return "sem_progresso=%.1fs path=%d/%d" % [
+			stuck_timer, path_index, path.size()]
+	if state == S.IDLE and path.is_empty():
+		for other in world.neighbor_units(position, radius() + 6.0):
+			if other != self and other.alive():
+				var gap: float = position.distance_to(other.position)
+				if gap < radius() + other.radius() - 3.0:
+					return "sobreposta_com=#%d gap=%.1f" % [
+						other.get_instance_id() % 1000000, gap]
+	return ""
+
 func faction_color() -> Color:
 	return Color("#3D7BD6") if game.player_faction(owner_id) == "allied" else Color("#C63A32")
 
@@ -99,6 +139,7 @@ func sel_color() -> Color:
 func order_move(pos: Vector2) -> void:
 	if not alive():
 		return
+	PathLog.event("ORDER_MOVE", self, "para=(%d,%d)" % [int(pos.x), int(pos.y)], 0.0)
 	_retries = 0
 	attack_target = null
 	state = S.MOVE
@@ -110,6 +151,7 @@ func order_move(pos: Vector2) -> void:
 func order_attack_move(pos: Vector2) -> void:
 	if not alive():
 		return
+	PathLog.event("ORDER_ATKMOVE", self, "para=(%d,%d)" % [int(pos.x), int(pos.y)], 0.0)
 	_retries = 0
 	state = S.ATTACK_MOVE
 	attack_target = null
@@ -121,6 +163,7 @@ func order_attack_move(pos: Vector2) -> void:
 func order_attack(target: Node2D) -> void:
 	if not alive():
 		return
+	PathLog.event("ORDER_ATK", self, "alvo=" + (target.def.id if target != null and target.has_method("is_unit") else "?"), 0.0)
 	_retries = 0
 	attack_target = target
 	state = S.ATTACK
@@ -138,14 +181,24 @@ func order_stop() -> void:
 func set_path_to(pos: Vector2) -> void:
 	if world == null:
 		return
-	var p: PackedVector2Array = world.grid.find_path(world.grid.cell_of(position), world.grid.cell_of(pos))
+	var from_cell: Vector2i = world.grid.cell_of(position)
+	var to_cell: Vector2i = world.grid.cell_of(pos)
+	var p: PackedVector2Array = world.grid.find_path(from_cell, to_cell)
 	if p.is_empty():
 		path = PackedVector2Array()
 		path_index = 0
 		move_target = pos
+		PathLog.event("PATH_FAIL", self,
+			"de=(%d,%d) para=(%d,%d)" % [from_cell.x, from_cell.y, to_cell.x, to_cell.y], 0.0)
 		return
+	# descarta a célula de partida: o 1º waypoint é o centro da própria célula,
+	# e a separação empurrava a unidade para longe dele (path_index preso em 0)
+	if p.size() > 1 and world.grid.cell_of(p[0]) == from_cell:
+		p.remove_at(0)
 	path = p
 	path_index = 0
+	PathLog.event("PATH_OK", self,
+		"len=%d de=(%d,%d) para=(%d,%d)" % [p.size(), from_cell.x, from_cell.y, to_cell.x, to_cell.y], 0.6)
 
 
 # ---------------------------------------------------------------------------
@@ -192,6 +245,8 @@ func _move_tick(delta: float) -> void:
 	if dist <= step:
 		if not _can_stand(goal):
 			# célula do caminho ficou bloqueada (prédio novo) → recalcula
+			PathLog.event("GOAL_BLOCK", self,
+				"goal=(%d,%d) idx=%d/%d" % [int(goal.x), int(goal.y), path_index, path.size()], 0.8)
 			_repath_or_stop()
 			return
 		position = goal
@@ -215,6 +270,10 @@ func _move_tick(delta: float) -> void:
 			elif _can_stand(slide_y):
 				position = slide_y
 			else:
+				PathLog.event("COLLIDE", self,
+					"next=(%d,%d) goal=(%d,%d) idx=%d/%d" % [
+					int(next.x), int(next.y), int(goal.x), int(goal.y),
+					path_index, path.size()], 0.8)
 				_repath_or_stop()
 				return
 		facing = signf(to.x) if absf(to.x) > 0.5 else facing
@@ -256,11 +315,61 @@ func _repath_or_stop() -> void:
 	path = PackedVector2Array()
 	path_index = 0
 
+	# O coletor tem lógica própria: move_target dele é (0,0) (nunca definido),
+	# então recaminhar com ele mandava a unidade para o canto do mapa.
+	# Peguei exatamente isso no PathLog: "RETURN ... alvo=(0,0)".
+	if state == S.RETURN or state == S.HARVEST:
+		_retries += 1
+		if state == S.RETURN:
+			_begin_return()
+		else:
+			harvest_cell = Vector2i(-1, -1)
+			start_harvest()
+		# mesma paciência do resto: 3 sem rota, 8 sem progresso
+		var limit := 3 if path.is_empty() else 8
+		PathLog.event("REPATH", self, "coletor tentativa %d/%d" % [_retries, limit], 0.0)
+		if _retries < limit:
+			return
+		_retries = 0
+		state = S.IDLE
+		return
+
+	if state == S.ATTACK and attack_target != null and is_instance_valid(attack_target):
+		set_path_to(attack_target.position)
+	elif move_target != Vector2.ZERO:
+		set_path_to(move_target)
+
+	if path.is_empty():
+		# sem rota nenhuma: falha real, conta rápido
+		_retries += 1
+		PathLog.event("PATH_RETRY", self, "sem caminho (%d/3)" % _retries, 0.0)
+		if _retries < 3:
+			return
+	else:
+		# rota existe mas não há progresso (multidão / canto de parede):
+		# na pesquisa em RTS, desistir no meio de uma coluna PIORA o atasco,
+		# então só desiste depois de bem mais tempo
+		_retries += 1
+		PathLog.event("STALL", self, "rota ok, sem progresso (%d/8)" % _retries, 0.0)
+		if _retries < 8:
+			return
+
+	_retries = 0
+	path = PackedVector2Array()
+	path_index = 0
+	state = S.IDLE
+	PathLog.event("GIVEUP", self,
+		"alvo=(%d,%d)" % [int(move_target.x), int(move_target.y)], 0.0)
+	if owner_id == 0 and _msg_cd <= 0.0 and game != null:
+		_msg_cd = 6.0
+		game.notify("Não consigo chegar ao destino", "error")
+
 	# O contador NÃO zera quando um caminho novo é aceito: ele zera só quando a
 	# unidade realmente anda. Sem isso, "caminho novo mas sem progresso" ficava
 	# num laço infinito e a unidade nunca desistia da ordem.
 	if _retries < 3:
 		_retries += 1
+		PathLog.event("REPATH", self, "tentativa %d/3 retries=%d" % [_retries, _retries], 0.0)
 		if state == S.ATTACK and attack_target != null and is_instance_valid(attack_target):
 			set_path_to(attack_target.position)
 		elif move_target != Vector2.ZERO:
@@ -269,6 +378,8 @@ func _repath_or_stop() -> void:
 			if _retries < 3:
 				return
 	# esgotou as tentativas
+	PathLog.event("GIVEUP", self,
+		"move_target=(%d,%d)" % [int(move_target.x), int(move_target.y)], 0.0)
 	_retries = 0
 	path = PackedVector2Array()
 	path_index = 0
@@ -333,13 +444,38 @@ func _apply_separation(_delta: float) -> void:
 		if other == self or not other.alive():
 			continue
 		var d := position.distance_to(other.position)
-		var min_d = me_r + other.radius()
+		var min_d: float = me_r + other.radius()
 		if d >= min_d:
 			continue
+		# (a) responsabilidade de quem desvia: unidade PARADA não se move para
+		#     dar passagem — quem tem caminho é que desvia. Pesquisa em RTS:
+		#     unidades em posição não devem ser arrastadas por quem passa.
+		#     Só cede se estiverem bem sobrepostas (precisam mesmo separar).
+		var strength := 1.0
+		if state == S.IDLE and path.is_empty() and d >= min_d * 0.5:
+			strength = 0.0
 		if d < 0.001:
-			push += Vector2.RIGHT * (min_d * 0.5)
+			# empilhadas no MESMO ponto: direção própria por unidade, senão
+			# todas recebem o mesmo empurrão e nunca se separam
+			var seed: float = float(get_instance_id() % 360)
+			var ang0: float = seed * PI / 180.0
+			push += Vector2(cos(ang0), sin(ang0)) * (min_d * 0.5) * strength
 		else:
-			push += (position - other.position).normalized() * (min_d - d) * 0.5
+			push += (position - other.position).normalized() * (min_d - d) * 0.5 * strength
+	if push == Vector2.ZERO:
+		return
+
+	# (b) com caminho ativo, projeta a evitação na PERPENDICULAR da direção
+	#     desejada → desviam de lado em vez de brigar para trás (evita
+	#     oscilação/tug-of-war entre "ir para o alvo" e "não encostar")
+	if not path.is_empty() and path_index < path.size():
+		var desired := path[path_index] - position
+		if desired.length_squared() > 1.0:
+			var dir := desired.normalized()
+			var perp := push - dir * push.dot(dir)
+			if perp.length() >= push.length() * 0.25:
+				push = perp
+
 	if push == Vector2.ZERO:
 		return
 	var mag := minf(push.length(), SEPARATION_RADIUS)
@@ -354,6 +490,10 @@ func _apply_separation(_delta: float) -> void:
 				position = np
 				queue_redraw()
 			return
+	# nenhuma direção livre: fica onde está — é um sintoma, registra
+	PathLog.event("SEP_BLOCK", self,
+		"push=(%d,%d) mag=%.1f" % [int(push.x), int(push.y), mag], 1.0)
+
 
 
 # ---------------------------------------------------------------------------

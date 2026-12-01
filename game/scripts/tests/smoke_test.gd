@@ -20,6 +20,7 @@ var _steps: Array[String] = [
 	"s3_build", "s4_wait_build", "s5_place", "s6_sell",
 	"s12_spacing", "s13_evac", "s14_unstuck", "s14b_unstuck_check",
 	"s15_spread_begin", "s15_spread_check",
+	"s16_hold_begin", "s16_hold_cross", "s16_hold_check",
 	"s7_victory", "s8_done",
 ]
 var _target_world := Vector2.ZERO
@@ -28,6 +29,10 @@ var _placed_origin := Vector2i(-1, -1)
 var _cam_start := Vector2.ZERO
 var _test_unit = null
 var _spread_target := Vector2.ZERO
+var _hold_units: Array = []
+var _hold_start: Array = []
+var _mover = null
+var _hold_cross_x := 0.0
 var _cam_key_sent := false
 
 
@@ -367,6 +372,72 @@ func s15_spread_check() -> bool:
 	if worst < 10.0:
 		return false   # ainda amontoadas -> tenta de novo
 	_check("espalhamento", true, "menor distancia=%.1f" % worst)
+	return true
+
+
+# --- 16: unidade em posição NÃO deve ser arrastada por quem passa -------------
+# É o relato do jogador ("elas se empurram"): 3 paradas em linha, uma
+# atravessa — as paradas têm que ficar onde estão.
+func s16_hold_begin() -> bool:
+	var spot: Vector2i = main.world.grid.nearest_walkable(Vector2i(40, 60), 12)
+	if spot.x < 0:
+		_check("posicao_mantida", false, "sem area livre")
+		return true
+	var pool: Array = []
+	for u in main.world.units_of(0):
+		if is_instance_valid(u) and u.alive() and not u.def.harvests:
+			pool.append(u)
+	if pool.size() < 4:
+		_check("posicao_mantida", false, "unidades insuficientes: %d" % pool.size())
+		return true
+
+	_hold_units = []
+	_hold_start = []
+	for i in 3:
+		var c := Vector2i(spot.x, spot.y + i * 2)
+		if not main.world.grid.is_walkable(c):
+			continue
+		var u = pool[i]
+		u.order_stop()
+		u.position = main.world.grid.center(c)
+		u.path = PackedVector2Array()
+		u.path_index = 0
+		u.state = Unit.S.IDLE
+		_hold_units.append(u)
+		_hold_start.append(u.position)
+	if _hold_units.size() < 3:
+		_check("posicao_mantida", false, "nao deu para posicionar 3")
+		return true
+
+	_hold_cross_x = main.world.grid.center(spot).x
+	_mover = pool[3]
+	_mover.position = main.world.grid.center(Vector2i(spot.x - 4, spot.y + 2))
+	_mover.order_move(main.world.grid.center(Vector2i(spot.x + 4, spot.y + 2)))
+	return true
+
+
+func s16_hold_cross() -> bool:
+	if not is_instance_valid(_mover):
+		return true
+	return _mover.position.x > _hold_cross_x or _mover.state == Unit.S.IDLE
+
+
+func s16_hold_check() -> bool:
+	var max_drift := 0.0
+	var alive := 0
+	for i in _hold_units.size():
+		var u = _hold_units[i]
+		if not is_instance_valid(u):
+			continue
+		alive += 1
+		max_drift = maxf(max_drift, u.position.distance_to(_hold_start[i]))
+	if alive < 3:
+		_check("posicao_mantida", false, "unidade parada desapareceu")
+		return true
+	if max_drift >= 6.0:
+		_check("posicao_mantida", false, "arrastada %.1fpx" % max_drift)
+		return true
+	_check("posicao_mantida", true, "desvio_max=%.1fpx (limite 6)" % max_drift)
 	return true
 
 

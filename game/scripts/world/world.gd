@@ -23,6 +23,7 @@ var vis_timer := 0.0
 ## id de instância → true, para consulta O(1) da visão
 var visible_enemies: Dictionary = {}
 var regen_timer := 0.0
+var pathlog_timer := 5.0
 
 ## Fog of war (GDD 05 §5): 0 = nunca visto, 1 = visto (memória)
 var seen: PackedByteArray = PackedByteArray()
@@ -298,7 +299,9 @@ func evacuate_units(rect: Rect2i) -> void:
 			continue
 		var spot := grid.nearest_walkable(grid.cell_of(u.position), 8)
 		if spot.x < 0:
+			PathLog.event("EVAC_FAIL", u, "sem celula livre perto de " + str(rect), 0.0)
 			continue
+		PathLog.event("EVAC", u, "%s -> cel(%d,%d)" % [str(rect), spot.x, spot.y], 0.0)
 		u.position = grid.center(spot)
 		u.home_pos = u.position
 		match u.state:
@@ -467,6 +470,12 @@ func _process(delta: float) -> void:
 	if vis_timer <= 0.0:
 		vis_timer = 0.25
 		_refresh_visibility()
+
+	if PathLog.is_enabled():
+		pathlog_timer -= delta
+		if pathlog_timer <= 0.0:
+			pathlog_timer = 5.0
+			PathLog.snapshot(units, GameState.elapsed)
 
 	ore_redraw_timer -= delta
 	if ore_redraw_timer <= 0.0:

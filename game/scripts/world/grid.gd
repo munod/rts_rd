@@ -164,8 +164,12 @@ func find_path(from: Vector2i, to: Vector2i) -> PackedVector2Array:
 		for alt in alternative_goals(goal, 6):
 			cells = astar.get_id_path(start, alt)
 			if not cells.is_empty():
+				PathLog.note("PATH_ALT  goal=(%d,%d) inalcancavel -> usou (%d,%d) len=%d" % [
+					goal.x, goal.y, alt.x, alt.y, cells.size()])
 				break
 		if cells.is_empty():
+			PathLog.note("PATH_DEAD de=(%d,%d) goal=(%d,%d) — sem rota em nenhum candidato" % [
+				start.x, start.y, goal.x, goal.y])
 			return PackedVector2Array()
 	var out := PackedVector2Array()
 	for c in cells:

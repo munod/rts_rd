@@ -328,7 +328,7 @@ func _issue_order() -> void:
 ## Cada unidade recebe uma CÉLULA DIFERENTE e andável — se o slot caísse
 ## dentro de um prédio, o find_path ajustava e todas voltavam para o mesmo
 ## lugar, empilhando no canto.
-func _formation_order(units_sel: Array, pos: Vector2) -> void:
+func _formation_order(units_sel: Array, pos: Vector2, attack := false) -> void:
 	if units_sel.size() <= 1:
 		return
 	var sorted := units_sel.duplicate()
@@ -349,10 +349,13 @@ func _formation_order(units_sel: Array, pos: Vector2) -> void:
 		ring += 1
 
 	for i in sorted.size():
+		var slot_pos := pos
 		if i < slots.size():
-			sorted[i].order_move(world.grid.center(slots[i]))
+			slot_pos = world.grid.center(slots[i])
+		if attack:
+			sorted[i].order_attack_move(slot_pos)
 		else:
-			sorted[i].order_move(pos)
+			sorted[i].order_move(slot_pos)
 
 
 func _issue_attack_move() -> void:
@@ -361,11 +364,21 @@ func _issue_attack_move() -> void:
 		return
 	var pos := world_mouse()
 	var target = _pick(pos)
-	for u in units_sel:
-		if target != null and target.owner_id != 0:
+	if target != null and target.owner_id != 0:
+		for u in units_sel:
 			u.order_attack(target)
-		else:
-			u.order_attack_move(pos)
+		return
+
+	# Mesmo ajuste de destino do move normal (uma única vez)…
+	var cell: Vector2i = world.grid.cell_of(pos)
+	if not world.grid.is_walkable(cell):
+		var alt: Vector2i = world.grid.nearest_walkable(cell, 10)
+		if alt.x >= 0:
+			pos = world.grid.center(alt)
+
+	# …e FORMAÇÃO também no attack-move. Sem isso todas as unidades apontavam
+	# para o mesmo ponto e chegavam amontoadas — era aí que nascia o empilhamento.
+	_formation_order(units_sel, pos, true)
 
 
 func _try_place() -> void:
