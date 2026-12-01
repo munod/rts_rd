@@ -21,6 +21,7 @@ var _steps: Array[String] = [
 	"s12_spacing", "s13_evac", "s14_unstuck", "s14b_unstuck_check",
 	"s15_spread_begin", "s15_spread_check",
 	"s16_hold_begin", "s16_hold_cross", "s16_hold_check",
+	"s17_facing",
 	"s7_victory", "s8_done",
 ]
 var _target_world := Vector2.ZERO
@@ -438,6 +439,42 @@ func s16_hold_check() -> bool:
 		_check("posicao_mantida", false, "arrastada %.1fpx" % max_drift)
 		return true
 	_check("posicao_mantida", true, "desvio_max=%.1fpx (limite 6)" % max_drift)
+	return true
+
+
+# --- 17: o sprite NÃO pode girar com oscilação de meio pixel ------------------
+# Bug reportado: unidades "girando" e virando juntas quando o inimigo aparecia.
+func s17_facing() -> bool:
+	var u = null
+	for x in main.world.units_of(0):
+		if is_instance_valid(x) and x.alive() and not x.def.harvests:
+			u = x
+			break
+	if u == null:
+		_check("facing_estavel", false, "sem unidade")
+		return true
+	u.attack_target = null
+	u.facing = 1.0
+	u._face_timer = 0.0
+	var before: float = u.facing
+
+	# oscilação lateral de 2px (o caso real: andar na vertical / separação)
+	for i in 60:
+		var lateral := 2.0 if i % 2 == 0 else -2.0
+		u._update_facing(Vector2(lateral, 8.0), 0.016)
+	if u.facing != before:
+		_check("facing_estavel", false, "girou com oscilacao de 2px")
+		return true
+
+	# direção horizontal forte e sustentada DEVE virar
+	for i in 60:
+		u._update_facing(Vector2(-10.0, 2.0), 0.016)
+	if u.facing == before:
+		_check("facing_estavel", false, "nao virou em direcao sustentada")
+		return true
+
+	_check("facing_estavel", true,
+		"oscilacao 2px ignorada; virou %.0f -> %.0f" % [before, u.facing])
 	return true
 
 

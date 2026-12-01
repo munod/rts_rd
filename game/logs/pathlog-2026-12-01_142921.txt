@@ -1,0 +1,106 @@
+# RTS path log — 2026-12-01T14:29:21
+# cols: t(ms)  evento  unidade  estado  pos  detalhe
+    843  PATH_OK      #138118   HARVEST       (264,1302)      len=11 de=(16,81) para=(8,72)
+    844  PATH_OK      #133071   HARVEST       (1800,310)      len=4 de=(112,19) para=(116,23)
+   5321  ORDER_MOVE   #150932   IDLE          (1848,312)      para=(1848,320)
+   5321  PATH_OK      #150932   MOVE          (1848,312)      len=1 de=(115,19) para=(115,20)
+  11324  ORDER_MOVE   #6686     IDLE          (1848,312)      para=(1848,320)
+  11324  PATH_OK      #6686     MOVE          (1848,312)      len=1 de=(115,19) para=(115,20)
+  14332  ORDER_MOVE   #100373   IDLE          (1848,312)      para=(1848,320)
+  14332  PATH_OK      #100373   MOVE          (1848,312)      len=1 de=(115,19) para=(115,20)
+  17342  ORDER_MOVE   #639664   IDLE          (1848,312)      para=(1848,320)
+  17342  PATH_OK      #639664   MOVE          (1848,312)      len=1 de=(115,19) para=(115,20)
+  19072  PATH_OK      #133071   HARVEST       (1855,371)      len=1 de=(115,23) para=(115,24)
+  20549  PATH_OK      #138118   HARVEST       (136,1171)      len=1 de=(8,73) para=(9,72)
+  21819  PATH_OK      #133071   RETURN        (1852,380)      len=5 de=(115,23) para=(110,19)
+  22053  FACE         #133071   RETURN        (1836,364)      vira para esquerda
+  23205  PATH_OK      #138118   RETURN        (142,1166)      len=9 de=(8,72) para=(14,81)
+  23343  ORDER_MOVE   #495404   IDLE          (1848,312)      para=(1848,320)
+  23344  PATH_OK      #495404   MOVE          (1848,312)      len=1 de=(115,19) para=(115,20)
+  24006  PATH_OK      #133071   HARVEST       (1768,310)      len=5 de=(110,19) para=(115,24)
+  25703  PATH_OK      #138118   HARVEST       (232,1303)      len=9 de=(14,81) para=(9,72)
+  26352  ORDER_MOVE   #589106   IDLE          (1848,312)      para=(1848,320)
+  26352  PATH_OK      #589106   MOVE          (1848,312)      len=1 de=(115,19) para=(115,20)
+  40270  PATH_OK      #133071   HARVEST       (1839,383)      len=2 de=(114,23) para=(116,24)
+  42739  PATH_OK      #138118   HARVEST       (152,1171)      len=1 de=(9,73) para=(10,72)
+  45417  PATH_OK      #133071   RETURN        (1852,392)      len=5 de=(115,24) para=(110,19)
+  46563  ORDER_ATKMOVE #910288   IDLE          (1751,327)      para=(264,1240)
+  46563  PATH_OK      #910288   ATKMOVE       (1751,327)      len=105 de=(109,20) para=(16,77)
+  46563  ORDER_ATKMOVE #687505   IDLE          (1764,332)      para=(264,1240)
+  46563  PATH_OK      #687505   ATKMOVE       (1764,332)      len=106 de=(110,20) para=(16,77)
+  46563  ORDER_ATKMOVE #464722   IDLE          (1784,335)      para=(264,1240)
+  46563  PATH_OK      #464722   ATKMOVE       (1784,335)      len=107 de=(111,20) para=(16,77)
+  46563  ORDER_ATKMOVE #241939   IDLE          (1818,339)      para=(264,1240)
+  46564  PATH_OK      #241939   ATKMOVE       (1818,339)      len=114 de=(113,21) para=(16,77)
+  46564  ORDER_ATKMOVE #150932   IDLE          (1859,355)      para=(264,1240)
+  46564  PATH_OK      #150932   ATKMOVE       (1859,355)      len=115 de=(116,22) para=(16,77)
+  46564  ORDER_ATKMOVE #6686     IDLE          (1871,347)      para=(264,1240)
+  46564  PATH_OK      #6686     ATKMOVE       (1871,347)      len=115 de=(116,21) para=(16,77)
+  46564  ORDER_ATKMOVE #100373   IDLE          (1845,354)      para=(264,1240)
+  46564  PATH_OK      #100373   ATKMOVE       (1845,354)      len=114 de=(115,22) para=(16,77)
+  46564  ORDER_ATKMOVE #639664   IDLE          (1862,337)      para=(264,1240)
+  46564  PATH_OK      #639664   ATKMOVE       (1862,337)      len=115 de=(116,21) para=(16,77)
+  46564  ORDER_ATKMOVE #495404   IDLE          (1848,340)      para=(264,1240)
+  46564  PATH_OK      #495404   ATKMOVE       (1848,340)      len=114 de=(115,21) para=(16,77)
+  46564  ORDER_ATKMOVE #589106   IDLE          (1847,326)      para=(264,1240)
+  46564  PATH_OK      #589106   ATKMOVE       (1847,326)      len=115 de=(115,20) para=(16,77)
+  46887  FACE         #241939   ATKMOVE       (1804,355)      vira para esquerda
+  46888  FACE         #6686     ATKMOVE       (1857,356)      vira para esquerda
+  47501  PATH_OK      #133071   HARVEST       (1768,312)      len=6 de=(110,19) para=(116,24)
+  47638  PATH_OK      #138118   RETURN        (158,1166)      len=9 de=(9,72) para=(14,81)
+  47756  FACE         #495404   ATKMOVE       (1805,388)      vira para esquerda
+  50074  PATH_OK      #138118   HARVEST       (232,1303)      len=9 de=(14,81) para=(10,72)
+  61487  PATH_OK      #133071   HARVEST       (1852,392)      len=1 de=(115,24) para=(115,25)
+  64806  PATH_OK      #138118   HARVEST       (168,1171)      len=1 de=(10,73) para=(11,72)
+  68870  PATH_OK      #133071   RETURN        (1851,396)      len=5 de=(115,24) para=(110,19)
+  70954  PATH_OK      #133071   HARVEST       (1768,312)      len=6 de=(110,19) para=(115,25)
+  71933  PATH_OK      #138118   RETURN        (174,1166)      len=9 de=(10,72) para=(14,81)
+  74307  PATH_OK      #138118   HARVEST       (232,1303)      len=9 de=(14,81) para=(11,72)
+  76508  FACE         #910288   ATKMOVE       (388,1208)      vira para esquerda
+  76805  FACE         #687505   ATKMOVE       (388,1208)      vira para esquerda
+  77005  PATH_OK      #464722   ATKMOVE       (396,1208)      len=4 de=(24,75) para=(19,77)
+  77108  FACE         #464722   ATKMOVE       (391,1211)      vira para esquerda
+  78440  PATH_OK      #246986   IDLE          (264,1320)      len=6 de=(16,82) para=(17,76)
+  78806  PATH_OK      #692552   IDLE          (231,1321)      len=7 de=(14,82) para=(17,77)
+  78806  PATH_OK      #469769   IDLE          (247,1320)      len=6 de=(15,82) para=(17,77)
+  80538  FACE         #100373   ATKMOVE       (388,1208)      vira para esquerda
+  80986  FACE         #692552   IDLE          (280,1240)      vira para esquerda
+  81034  FACE         #246986   IDLE          (282,1219)      vira para esquerda
+  82601  PATH_OK      #133071   HARVEST       (1848,396)      len=2 de=(115,24) para=(117,23)
+  82636  FACE         #469769   IDLE          (272,1235)      vira para esquerda
+  82704  PATH_OK      #241939   ATKMOVE       (393,1208)      len=4 de=(24,75) para=(19,77)
+  85471  FACE         #246986   IDLE          (287,1233)      vira para direita
+  85485  FACE         #692552   IDLE          (282,1246)      vira para direita
+  86658  PATH_OK      #138118   HARVEST       (184,1171)      len=2 de=(11,73) para=(9,71)
+  92585  PATH_OK      #133071   RETURN        (1868,376)      len=6 de=(116,23) para=(110,19)
+  96352  PATH_OK      #138118   RETURN        (160,1152)      len=9 de=(10,72) para=(14,81)
+  98940  PATH_OK      #138118   HARVEST       (232,1304)      len=10 de=(14,81) para=(9,71)
+ 109373  PATH_OK      #138118   HARVEST       (152,1155)      len=1 de=(9,72) para=(10,71)
+ 121068  PATH_OK      #138118   RETURN        (158,1150)      len=10 de=(9,71) para=(14,81)
+ 123690  PATH_OK      #138118   HARVEST       (232,1304)      len=10 de=(14,81) para=(10,71)
+ 128852  FACE         #589106   ATKMOVE       (382,1208)      vira para esquerda
+ 128900  PATH_OK      #246986   IDLE          (287,1233)      len=8 de=(17,77) para=(23,75)
+ 129286  PATH_OK      #692552   IDLE          (282,1246)      len=7 de=(17,77) para=(22,75)
+ 129286  PATH_OK      #469769   IDLE          (272,1235)      len=7 de=(17,77) para=(22,75)
+ 131818  PATH_OK      #138118   HARVEST       (168,1155)      len=1 de=(10,72) para=(11,71)
+ 144073  PATH_OK      #639664   ATKMOVE       (459,1208)      len=5 de=(28,75) para=(23,75)
+ 144100  PATH_OK      #246986   IDLE          (376,1208)      len=5 de=(23,75) para=(28,75)
+ 144170  FACE         #639664   ATKMOVE       (452,1208)      vira para esquerda
+ 144922  FACE         #246986   IDLE          (427,1208)      vira para esquerda
+ 145391  PATH_OK      #246986   IDLE          (456,1208)      len=5 de=(28,75) para=(23,75)
+ 145391  PATH_OK      #639664   ATKMOVE       (376,1208)      len=5 de=(23,75) para=(28,75)
+ 145757  PATH_OK      #138118   RETURN        (174,1150)      len=10 de=(10,71) para=(14,81)
+ 146191  FACE         #639664   ATKMOVE       (426,1208)      vira para esquerda
+ 146654  PATH_OK      #246986   IDLE          (376,1208)      len=5 de=(23,75) para=(28,75)
+ 146654  PATH_OK      #639664   ATKMOVE       (456,1208)      len=5 de=(28,75) para=(23,75)
+ 147475  FACE         #246986   IDLE          (427,1208)      vira para esquerda
+ 147923  PATH_OK      #246986   IDLE          (456,1208)      len=5 de=(28,75) para=(23,75)
+ 147923  PATH_OK      #639664   ATKMOVE       (376,1208)      len=5 de=(23,75) para=(28,75)
+ 148309  PATH_OK      #138118   HARVEST       (232,1304)      len=10 de=(14,81) para=(11,71)
+ 154133  PATH_OK      #138118   HARVEST       (184,1155)      len=1 de=(11,72) para=(12,71)
+ 170307  PATH_OK      #138118   RETURN        (190,1150)      len=10 de=(11,71) para=(14,81)
+ 172791  PATH_OK      #138118   HARVEST       (232,1304)      len=10 de=(14,81) para=(12,71)
+ 176220  PATH_OK      #138118   HARVEST       (200,1155)      len=2 de=(12,72) para=(10,70)
+ 193939  PATH_OK      #138118   HARVEST       (176,1136)      len=1 de=(11,71) para=(11,70)
+ 194988  PATH_OK      #138118   RETURN        (176,1136)      len=10 de=(11,71) para=(14,81)
+ 197686  PATH_OK      #138118   HARVEST       (232,1304)      len=11 de=(14,81) para=(11,70)

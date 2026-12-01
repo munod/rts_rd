@@ -35,6 +35,8 @@ var _harvest_acc := 0.0
 var _deposit_timer := 0.0
 ## tentativas de recaminhar antes de desistir da ordem
 var _retries := 0
+## inércia da direção (evita o sprite girando a todo frame)
+var _face_timer := 0.0
 var _msg_cd := 0.0
 
 var world = null
@@ -277,7 +279,7 @@ func _move_tick(delta: float) -> void:
 					path_index, path.size()], 0.8)
 				_repath_or_stop()
 				return
-		facing = signf(to.x) if absf(to.x) > 0.5 else facing
+		_update_facing(to, delta)
 
 	queue_redraw()
 
@@ -320,6 +322,32 @@ func _in_reach() -> bool:
 		return false
 	var reach := def.attack_range * Grid.CELL + radius() + _target_radius()
 	return position.distance_to(attack_target.position) <= reach
+
+
+## Vira o sprite com INÉRCIA.
+## Bug reportado: unidades "girando" e virando juntas quando o inimigo aparecia.
+## Causa: o limiar era de meio pixel — andando na vertical (ou empurradas
+## lateralmente pela separação) o `to.x` oscilava entre +0,6 e −0,6 e o sprite
+## espelhava a cada frame. Como todas miravam no mesmo alvo, viravam juntas.
+## Agora: exige deslocamento horizontal relevante (>4px) E que a nova direção
+## se sustente por 320 ms antes de virar.
+func _update_facing(to: Vector2, delta: float) -> void:
+	var want := facing
+	var lateral := to.x
+	# em combate a direção do caminho oscila: olha para o alvo
+	if attack_target != null and is_instance_valid(attack_target):
+		lateral = attack_target.position.x - position.x
+	if absf(lateral) > 4.0:
+		want = signf(lateral)
+	if want == facing:
+		_face_timer = 0.0
+		return
+	_face_timer += delta
+	if _face_timer >= 0.32:
+		facing = want
+		_face_timer = 0.0
+		PathLog.event("FACE", self,
+			"vira para " + ("direita" if want > 0.0 else "esquerda"), 2.0)
 
 
 ## O centro da unidade só pode estar em célula andável (sem atravessar paredes).
@@ -454,6 +482,8 @@ func _combat_tick(delta: float) -> void:
 			path = PackedVector2Array()
 			state = S.ATTACK if attack_target != null else state
 
+	if attack_target != null and is_instance_valid(attack_target):
+		_update_facing(attack_target.position - position, delta)
 	if fire_cooldown <= 0.0:
 		fire_cooldown = def.cooldown
 		world.perform_attack(self, attack_target, def.weapon, def.damage, 0.0)
