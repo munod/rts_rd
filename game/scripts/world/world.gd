@@ -321,7 +321,7 @@ func evacuate_units(rect: Rect2i) -> void:
 ##  1. footprint livre (mapa, construção, recurso, terreno)
 ##  2. dentro do build radius (≤1 célula de prédio próprio)
 ##  3. ANEL de 1 célula ao redor andável -> sempre dá para contornar
-##  4. nenhuma unidade parada em cima
+##  (unidades no footprint não bloqueiam: são deslocadas — evacuate_units)
 func placement_issue(building_id: String, origin: Vector2i, pid: int) -> String:
 	var d: BuildingDef = game.building_def(building_id)
 	if d == null:
@@ -358,15 +358,8 @@ func placement_issue(building_id: String, origin: Vector2i, pid: int) -> String:
 		if not grid.is_walkable(c):
 			return "Sem espaço ao redor"
 
-	# unidade parada no footprint (só examina vizinhança, não o mapa inteiro)
-	var fp_center := Vector2(
-		(origin.x + d.size.x * 0.5) * Grid.CELL,
-		(origin.y + d.size.y * 0.5) * Grid.CELL)
-	var reach := Vector2(d.size).length() * Grid.CELL * 0.5 + 8.0
-	for u in neighbor_units(fp_center, reach):
-		if is_instance_valid(u) and u.alive() and footprint.has(grid.cell_of(u.position)):
-			return "Bloqueado por unidade"
-
+	# unidades no footprint NÃO recusam a construção: evacuate_units() as
+	# desloca para o anel após o spawn (decisão do projeto: deslocar, não rejeitar)
 	return ""
 
 

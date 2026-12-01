@@ -99,6 +99,7 @@ func sel_color() -> Color:
 func order_move(pos: Vector2) -> void:
 	if not alive():
 		return
+	_retries = 0
 	attack_target = null
 	state = S.MOVE
 	move_target = pos
@@ -109,6 +110,7 @@ func order_move(pos: Vector2) -> void:
 func order_attack_move(pos: Vector2) -> void:
 	if not alive():
 		return
+	_retries = 0
 	state = S.ATTACK_MOVE
 	attack_target = null
 	move_target = pos
@@ -119,6 +121,7 @@ func order_attack_move(pos: Vector2) -> void:
 func order_attack(target: Node2D) -> void:
 	if not alive():
 		return
+	_retries = 0
 	attack_target = target
 	state = S.ATTACK
 	stuck_timer = 0.0
@@ -143,7 +146,6 @@ func set_path_to(pos: Vector2) -> void:
 		return
 	path = p
 	path_index = 0
-	_retries = 0
 
 
 # ---------------------------------------------------------------------------
@@ -173,6 +175,7 @@ func _physics_process(delta: float) -> void:
 			_move_tick(delta)
 			_combat_tick(delta)
 
+	# separação roda DEPOIS do caminho: o caminho tem prioridade sobre o empurrão
 	_apply_separation(delta)
 
 
@@ -220,6 +223,7 @@ func _move_tick(delta: float) -> void:
 	if (position - _last_pos).length() > 0.4:
 		_last_pos = position
 		stuck_timer = 0.0
+		_retries = 0
 	else:
 		stuck_timer += delta
 		if stuck_timer > 2.0:
@@ -252,23 +256,19 @@ func _repath_or_stop() -> void:
 	path = PackedVector2Array()
 	path_index = 0
 
-	var target := move_target
-	if _retries < 3 and state == S.MOVE and target != Vector2.ZERO:
-		set_path_to(target)
-		if not path.is_empty():
-			_retries = 0
-			return
-	elif _retries < 3 and state == S.ATTACK and attack_target != null \
-			and is_instance_valid(attack_target):
-		set_path_to(attack_target.position)
-		if not path.is_empty():
-			_retries = 0
-			return
-
-	_retries += 1
+	# O contador NÃO zera quando um caminho novo é aceito: ele zera só quando a
+	# unidade realmente anda. Sem isso, "caminho novo mas sem progresso" ficava
+	# num laço infinito e a unidade nunca desistia da ordem.
 	if _retries < 3:
-		return
-
+		_retries += 1
+		if state == S.ATTACK and attack_target != null and is_instance_valid(attack_target):
+			set_path_to(attack_target.position)
+		elif move_target != Vector2.ZERO:
+			set_path_to(move_target)
+		if not path.is_empty():
+			if _retries < 3:
+				return
+	# esgotou as tentativas
 	_retries = 0
 	path = PackedVector2Array()
 	path_index = 0
@@ -340,11 +340,20 @@ func _apply_separation(_delta: float) -> void:
 			push += Vector2.RIGHT * (min_d * 0.5)
 		else:
 			push += (position - other.position).normalized() * (min_d - d) * 0.5
-	if push != Vector2.ZERO:
-		var np := position + push
-		if world.grid.is_walkable(world.grid.cell_of(np)):
-			position = np
-		queue_redraw()
+	if push == Vector2.ZERO:
+		return
+	var mag := minf(push.length(), SEPARATION_RADIUS)
+	# A direção ideal pode apontar para dentro do prédio (unidade encostada no
+	# canto). Gira em passos de 45° até achar célula andável — nunca 180°,
+	# para não empurrar para cima do vizinho.
+	for i in [0.0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75]:
+		var ang: float = atan2(push.y, push.x) + PI * float(i)
+		var np := position + Vector2(cos(ang), sin(ang)) * mag
+		if _can_stand(np):
+			if np != position:
+				position = np
+				queue_redraw()
+			return
 
 
 # ---------------------------------------------------------------------------

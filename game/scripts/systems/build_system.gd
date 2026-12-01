@@ -76,6 +76,17 @@ func _process(delta: float) -> void:
 			building_completed.emit(pid, item["id"])
 
 
+## Descarta o prédio pronto devolvendo o dinheiro (sem lugar para posicionar).
+func discard(pid: int) -> void:
+	var q: Array = queues[pid]
+	if q.is_empty():
+		return
+	var id: String = q[0]["id"]
+	game.refund(pid, game.building_def(id).cost)
+	q.remove_at(0)
+	game.notify("Sem espaço para " + game.building_def(id).display_name, "error")
+
+
 ## Chamado quando o jogador confirmou o posicionamento.
 func place(pid: int) -> void:
 	var q = queues[pid]

@@ -19,6 +19,7 @@ var _steps: Array[String] = [
 	"s1_select", "s1b_groups", "s2_move", "s2b_progress",
 	"s3_build", "s4_wait_build", "s5_place", "s6_sell",
 	"s12_spacing", "s13_evac", "s14_unstuck", "s14b_unstuck_check",
+	"s15_spread_begin", "s15_spread_check",
 	"s7_victory", "s8_done",
 ]
 var _target_world := Vector2.ZERO
@@ -26,6 +27,7 @@ var _start_dist := 0.0
 var _placed_origin := Vector2i(-1, -1)
 var _cam_start := Vector2.ZERO
 var _test_unit = null
+var _spread_target := Vector2.ZERO
 var _cam_key_sent := false
 
 
@@ -328,6 +330,43 @@ func s14b_unstuck_check() -> bool:
 	if trapped:
 		return false   # ainda presa -> tenta de novo no próximo tick
 	_check("anti_travamento", true, "state=" + str(_test_unit.state))
+	return true
+
+
+# --- 15: grupo mandado para o canto de um prédio tem que se espalhar ----------
+# Reproduz o relato do jogador: 3 fuzileiros empilhados no canto da construção.
+func s15_spread_begin() -> bool:
+	var sel := []
+	for u in main.world.units_of(0):
+		if is_instance_valid(u) and u.alive() and not u.def.harvests:
+			sel.append(u)
+		if sel.size() >= 4:
+			break
+	if sel.size() < 3:
+		_check("espalhamento", false, "unidades insuficientes")
+		return true
+	var b = main.world.buildings_of(0)[0]
+	var rect: Rect2 = b.rect_px()
+	_spread_target = rect.position + Vector2(-6, -6)
+	game.set_selection(sel)
+	main.input_ctl.mouse_override = _spread_target
+	main.input_ctl._on_right_press()
+	main.input_ctl.mouse_override = Vector2(INF, INF)
+	return true
+
+
+func s15_spread_check() -> bool:
+	var sel: Array = game.selected_units()
+	if sel.size() < 3:
+		_check("espalhamento", false, "selecao perdida")
+		return true
+	var worst := INF
+	for i in sel.size():
+		for j in range(i + 1, sel.size()):
+			worst = minf(worst, sel[i].position.distance_to(sel[j].position))
+	if worst < 10.0:
+		return false   # ainda amontoadas -> tenta de novo
+	_check("espalhamento", true, "menor distancia=%.1f" % worst)
 	return true
 
 

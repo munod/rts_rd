@@ -12,6 +12,7 @@ var build: BuildSystem = null
 var timer := 0.0
 var wave_timer := 45.0
 var plan_index := 0
+var _spot_fail := 0
 var attack_target := Vector2.ZERO
 var scouting_done := false
 
@@ -85,6 +86,13 @@ func _macro() -> void:
 		if origin.x >= 0:
 			world.spawn_building(ready, 1, origin, false)
 			build.place(1)
+			_spot_fail = 0
+		else:
+			# válvula de escape: sem lugar, devolve o dinheiro e segue o plano
+			_spot_fail += 1
+			if _spot_fail > 12:
+				_spot_fail = 0
+				build.discard(1)
 		return
 
 	if not build.queue_of(1).is_empty():
@@ -117,7 +125,7 @@ func _find_spot(building_id: String) -> Vector2i:
 	if not yards.is_empty():
 		home = yards[0].cell_origin
 	var d: BuildingDef = game.building_def(building_id)
-	for r in range(1, 26):
+	for r in range(1, 40):
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
 				if absi(dx) != r and absi(dy) != r:

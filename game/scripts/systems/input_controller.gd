@@ -307,37 +307,52 @@ func _issue_order() -> void:
 				u.order_attack(target)
 			return
 
-	# sobre coletor parado → enviar para refinaria? simplificado: mover
+	# Destino bloqueado (prédio/rocha) é ajustado UMA vez, aqui. Sem isso cada
+	# unidade reajustava sozinha e todas convergiam para a mesma célula →
+	# empilhada no canto do prédio.
+	var cell: Vector2i = world.grid.cell_of(pos)
+	if not world.grid.is_walkable(cell):
+		var alt: Vector2i = world.grid.nearest_walkable(cell, 10)
+		if alt.x >= 0:
+			pos = world.grid.center(alt)
+
+	# sobre coletor parado → limpa a coleta para ele voltar a buscar
 	for u in units_sel:
 		if u.def.harvests:
-			u.order_move(pos)
 			u.dock = null
 			u.harvest_cell = Vector2i(-1, -1)
-			continue
-		u.order_move(pos)
 	_formation_order(units_sel, pos)
 
 
-## Formação em espiral a partir do ponto (GDD 05 §2.3)
+## Formação em espiral a partir do ponto (GDD 05 §2.3).
+## Cada unidade recebe uma CÉLULA DIFERENTE e andável — se o slot caísse
+## dentro de um prédio, o find_path ajustava e todas voltavam para o mesmo
+## lugar, empilhando no canto.
 func _formation_order(units_sel: Array, pos: Vector2) -> void:
 	if units_sel.size() <= 1:
 		return
 	var sorted := units_sel.duplicate()
 	sorted.sort_custom(func(a, b): return a.position.distance_to(pos) < b.position.distance_to(pos))
-	var index := 0
+
+	var origin: Vector2i = world.grid.cell_of(pos)
+	var slots: Array[Vector2i] = []
 	var ring := 0
-	while index < sorted.size():
-		var side := maxi(ring * 2 + 1, 1)
-		for dx in range(side):
-			for dy in range(side):
+	while slots.size() < sorted.size() and ring < 14:
+		var side := ring * 2 + 1
+		for dy in range(side):
+			for dx in range(side):
 				if ring > 0 and dx != 0 and dx != side - 1 and dy != 0 and dy != side - 1:
 					continue
-				if index >= sorted.size():
-					return
-				var offset := Vector2(dx - ring, dy - ring) * float(Grid.CELL)
-				sorted[index].order_move(pos + offset)
-				index += 1
+				var c := Vector2i(origin.x + dx - ring, origin.y + dy - ring)
+				if world.grid.is_walkable(c) and not slots.has(c):
+					slots.append(c)
 		ring += 1
+
+	for i in sorted.size():
+		if i < slots.size():
+			sorted[i].order_move(world.grid.center(slots[i]))
+		else:
+			sorted[i].order_move(pos)
 
 
 func _issue_attack_move() -> void:
