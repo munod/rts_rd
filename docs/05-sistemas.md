@@ -38,20 +38,49 @@ grid[y][x] = {
 - Cache: caminho recalculado **a cada 0.5 s** no máximo por unidade
   (evita O(n²) em travões).
 
-### 2.2 Separação (steering)
-Sem isso, unidades empilham na frente do caminho:
-```
-for each unidade u em raio 0.8 célula de v:
-    empurrar = normalize(v.pos - u.pos) * (raio_soma - dist) * 0.5
-    v.velocity += empurrar
-```
-Ordem de prioridade: **pathfinding > separação > colisão com obstáculo**.
+### 2.2 Separação (steering) — revisada com pesquisa em RTS
+Sem isso, unidades empilham na frente do caminho. Regras atuais:
 
-### 2.3 Agrupamento ao mover
-Ao dar ordem de move a N unidades no ponto P:
-1. Ordena unidades pela distância a P.
-2. Aloca formação em **espiral a partir de P** (largura mínima = 3 células).
-3. Cada unidade recebe seu próprio destino → pathfinding paralelo.
+```
+for cada vizinha u em raio (raio_soma - dist):
+    # (a) responsabilidade de quem desvia: unidade PARADA não se move para
+    #     dar passagem — quem tem caminho é que desvia. Só cede se estiverem
+    #     bem sobrepostas (dist < 0.5 * raio_soma), senão não se mexe.
+    forca = normalize(v - u) * (raio_soma - dist) * 0.5 * strength
+
+    # (b) empilhadas no MESMO ponto: direção própria por unidade (id),
+    #     senão todas recebem o mesmo empurrão e nunca se separam
+
+# (c) com caminho ativo, projeta a força na PERPENDICULAR da direção
+#     desejada → desviam de lado em vez de brigar para trás (evita
+#     oscilação/tug-of-war entre "ir para o alvo" e "não encostar")
+
+# (d) se a direção ideal aponta para uma parede, gira em passos de 45°
+#     (±135°, nunca 180°) até achar célula andável; se nenhuma funciona
+#     → evento SEP_BLOCK no PathLog
+```
+Ordem de prioridade: **pathfinding > separação > colisão com obstáculo**
+(a separação roda *depois* do caminho, para o caminho sempre vencer).
+
+**Por que "unidade parada não cede passagem":** pesquisa em RTS mostra que
+unidades em posição de defesa acabam sendo arrastadas por reforços que
+atravessam. Verificado pelo teste `posicao_mantida` (desvio 0,0 px).
+
+### 2.3 Formação ao mover
+Ao dar ordem de move/attack-move a N unidades no ponto P:
+1. **Ajusta P uma única vez** para uma célula andável — antes cada unidade
+   reajustava sozinha e todas convergiam para a mesma célula (empilhamento).
+2. Ordena unidades pela distância a P (evita cruzamento).
+3. Gera **slots em espiral** a partir de P, **filtrando por célula andável e
+   distinta**: cada unidade recebe a sua; slots que caem dentro de prédio são
+   descartados. Sem slot, recebe P (fallback).
+4. **Vale para attack-move também** — antes só o move usava formação e o
+   ataque móvel mandava todas as unidades para o MESMO ponto (principal fonte
+   do empilhamento relatado pelo jogador).
+
+Slots estáticos no destino (sem leader ancorado). Formação dinâmica ancorada
+num líder, com recolocação de vizinhos quando alguém morre, é item de Fase 2 —
+referências: Christensen & Eiserloh, van der Heijden et al. (CIG'08).
 
 ### 2.4 Tipos de ordem
 | Ordem | Gatilho | Comportamento |
