@@ -48,6 +48,27 @@ colocação de prédio, venda de prédio, condição de vitória, unidades vivas
   procedurais), explosões/sons/trilha.
 - **M9 — Balanceamento**: métricas de partida, tempo até 1º tanque, dificuldades.
 
+## Sessão 2 — 2026-12-01 (correção de caminhos e leitura de logs)
+
+- **PathLog** (`RTS_PATHLOG=1`) criado: eventos de ordem, caminho, colisão,
+  separação, recaminhamento, virada de sprite e varredura `SUSPEITAS`.
+  Achou 3 bugs reais: coletor indo ao canto do mapa (0,0), waypoint inicial
+  travando `path_index` em 0, e detector de travamento cego.
+- **Reprodução** (`RTS_REPRO=1`): cenário fixo + traço por frame em
+  `/tmp/repro/trace.txt`, capado a 60 fps para reproduzir as condições do
+  jogador (antes rodava a 112 fps e mascarava o bug).
+- Correções: tolerância de chegada fixa (`ARRIVAL_PX`), espaçamento de
+  formação por tamanho da unidade, formação nas ondas da IA, desvio local,
+  direção do sprite com inércia (320 ms), separação sem empurrar contra o
+  caminho, evacuação de unidades em construção, gap de 1 célula entre prédios.
+- **Medição final do `RTS_REPRO` a 60 fps:** viradas 107 → 34, chegaram 5/10
+  → 10/10, parados no final 10/10.
+- **Sessão do jogador de 24 min:** 0 `GIVEUP`, 2 `STALL`, 0 `SUSPEITAS`,
+  1432 `PATH_OK`.
+- **Pendência registrada:** orbitamento esporádico em combate/deslocamento —
+  ver `task_plan.md` → "Pendências em aberto".
+- `README.md` criado com screenshot, controles, estrutura e ferramentas.
+
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono
 - Run do jogo: `godot --path game`

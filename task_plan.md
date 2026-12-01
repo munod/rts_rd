@@ -92,6 +92,37 @@ Cobertura do smoke: transformada tela⇄mundo, marquee, ordem de movimento,
 aproximação ao destino, fila de construção, modo de posicionamento, colocação
 de prédio, venda de prédio, condição de vitória, unidades vivas.
 
+## Pendências em aberto (retomar no próximo ciclo)
+
+### 1. Orbitamento esporádico durante COMBATE e deslocamento 🔴
+- **Relato do jogador:** "acontece algumas vezes durante o combate e no caminhar".
+- **Não reproduzido ainda**: o `RTS_REPRO` usa campo aberto **sem inimigo** e o
+  problema não aparece nele.
+- **Evidência a favor de que não é permanente:** log de 24 min com
+  `RTS_PATHLOG=1` → 0 `GIVEUP`, 2 `STALL`, 0 `SUSPEITAS`, 1432 `PATH_OK`.
+- **Próximo passo:** variante do `RTS_REPRO` **com combate** (inimigo em alcance
+  das unidades, gerando estados `ATK`/`ATKMOVE`) + traço por frame.
+- **Hipóteses a testar nessa variante:**
+  1. coluna de unidades brigando pelo mesmo waypoint durante avanço;
+  2. empurrão da separação × caminho durante perseguição (`_combat_tick`
+     re-patha o tempo todo);
+  3. `_blocking_ahead` girando o movimento demais em multidão;
+  4. `_update_facing` chamado pelo ramo "em alcance" de unidades `IDLE`
+     (225 `FACE` em estado IDLE no log) — vale conferir se não está girando
+     unidade parada que não deveria.
+
+### 2. M8 — áudio e efeitos
+Nenhum som existe ainda (sem `AudioStream` em todo o projeto). Explosões e
+impactos são placeholders.
+
+### 3. M9 — balanceamento + 3 dificuldades
+- métricas de partida (income/min, tempo até 1º tanque, duração)
+- seletor Fácil/Normal/Difícil (parâmetros já mapeados no GDD 07 §7)
+
+### 4. Fase 2 (fora do MVP)
+naval, aéreo, campanha/FMV, superarmas, multiplayer, editor de mapas,
+formação dinâmica ancorada em líder, veterania.
+
 ## Errors Encountered
 | Error | Attempt | Resolution |
 |-------|---------|------------|
