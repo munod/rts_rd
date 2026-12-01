@@ -20,8 +20,18 @@ var rng := RandomNumberGenerator.new()
 
 var ore_redraw_timer := 0.0
 var vis_timer := 0.0
-var visible_enemies: Array = []
+## id de instância → true, para consulta O(1) da visão
+var visible_enemies: Dictionary = {}
 var regen_timer := 0.0
+
+## Fog of war (GDD 05 §5): 0 = nunca visto, 1 = visto (memória)
+var seen: PackedByteArray = PackedByteArray()
+var vision_img: Image
+var vision_tex: ImageTexture
+var fog_sprite: Sprite2D = Sprite2D.new()
+
+## célula 0 = fora de visão neste instante
+var cell_visible: PackedByteArray = PackedByteArray()
 
 var _bucket_stamp := -1
 var _buckets: Dictionary = {}
@@ -43,9 +53,14 @@ func _ready() -> void:
 	add_child(terrain_sprite)
 	terrain_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	terrain_sprite.centered = false
+	terrain_sprite.z_index = 0
 	add_child(ore_layer)
 	ore_layer.world = self
-	ore_layer.z_index = 20
+	ore_layer.z_index = 3
+	add_child(fog_sprite)
+	fog_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	fog_sprite.centered = false
+	fog_sprite.z_index = 18
 	add_child(ghost)
 	ghost.world = self
 	ghost.z_index = 30
@@ -57,6 +72,7 @@ func _ready() -> void:
 # ---------------------------------------------------------------------------
 func generate() -> void:
 	grid.setup(W, H)
+	_init_fog()
 
 	var img := Image.create(W, H, false, Image.FORMAT_RGB8)
 	var base_fields := [
@@ -174,6 +190,22 @@ func _near_fields(cell: Vector2i, fields: Array, radius: int) -> bool:
 
 func world_rect() -> Rect2:
 	return Rect2(0, 0, W * Grid.CELL, H * Grid.CELL)
+
+
+## Cria a textura de névoa (uma imagem RGBA de 1 px por célula, ampliada ×16).
+func _init_fog() -> void:
+	var n := W * H
+	seen = PackedByteArray()
+	seen.resize(n)
+	seen.fill(0)
+	cell_visible = PackedByteArray()
+	cell_visible.resize(n)
+	cell_visible.fill(0)
+	vision_img = Image.create(W, H, false, Image.FORMAT_RGBA8)
+	vision_img.fill(Color(0, 0, 0, 0.88))
+	vision_tex = ImageTexture.create_from_image(vision_img)
+	fog_sprite.texture = vision_tex
+	fog_sprite.scale = Vector2(Grid.CELL, Grid.CELL)
 
 
 # ---------------------------------------------------------------------------
@@ -358,28 +390,64 @@ func _refresh_visibility() -> void:
 	for b in buildings:
 		if is_instance_valid(b) and b.owner_id == 0 and b.is_active():
 			sources.append(b)
+
 	for e in units:
 		if not is_instance_valid(e) or e.owner_id == 0:
 			continue
-		var seen := false
-		for s in sources:
-			var reach: float = s.def.sight * Grid.CELL + radius_of(s) + radius_of(e) + 4.0
-			if s.position.distance_to(e.position) <= reach:
-				seen = true
-				break
-		if seen:
-			visible_enemies.append(e)
+		if _in_vision(sources, e):
+			visible_enemies[e.get_instance_id()] = true
 	for b in buildings:
 		if not is_instance_valid(b) or b.owner_id == 0:
 			continue
-		var seen2 := false
-		for s in sources:
-			var reach2: float = s.def.sight * Grid.CELL + radius_of(s) + radius_of(b) + 4.0
-			if s.position.distance_to(b.position) <= reach2:
-				seen2 = true
-				break
-		if seen2:
-			visible_enemies.append(b)
+		if _in_vision(sources, b):
+			visible_enemies[b.get_instance_id()] = true
+
+	_rebuild_fog(sources)
+
+
+func _in_vision(sources: Array, e) -> bool:
+	for s in sources:
+		var reach: float = s.def.sight * Grid.CELL + radius_of(s) + radius_of(e) + 4.0
+		if s.position.distance_to(e.position) <= reach:
+			return true
+	return false
+
+
+## Névoa (GDD 05 §5): nunca visto = 90% preto; visto mas sem unidade = 45%
+## (memória, pode estar desatualizado); visível = transparente.
+func _rebuild_fog(sources: Array) -> void:
+	if vision_img == null:
+		return
+	cell_visible.fill(0)
+	for s in sources:
+		var c := grid.cell_of(s.position)
+		var r := int(round(s.def.sight))
+		var r2 := r * r
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if dx * dx + dy * dy > r2:
+					continue
+				var cc := Vector2i(c.x + dx, c.y + dy)
+				if not grid.inside(cc):
+					continue
+				var i := grid.idx(cc.x, cc.y)
+				cell_visible[i] = 1
+				seen[i] = 1
+
+	var unseen := Color(0, 0, 0, 0.9)
+	var memory := Color(0, 0, 0, 0.45)
+	var clear := Color(0, 0, 0, 0)
+	for y in H:
+		var row := y * W
+		for x in W:
+			var i := row + x
+			if seen[i] == 0:
+				vision_img.set_pixel(x, y, unseen)
+			elif cell_visible[i] == 0:
+				vision_img.set_pixel(x, y, memory)
+			else:
+				vision_img.set_pixel(x, y, clear)
+	vision_tex.update(vision_img)
 
 
 func radius_of(e) -> float:
@@ -389,7 +457,16 @@ func radius_of(e) -> float:
 func is_visible_to_player(e) -> bool:
 	if e.owner_id == 0:
 		return true
-	return visible_enemies.has(e)
+	return visible_enemies.has(e.get_instance_id())
+
+
+## Quantidade de células já exploradas (para testes).
+func seen_count() -> int:
+	var n := 0
+	for v in seen:
+		if v != 0:
+			n += 1
+	return n
 
 
 # ---------------------------------------------------------------------------

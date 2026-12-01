@@ -78,6 +78,14 @@ func resume_place() -> void:
 
 
 func set_mode(m: int) -> void:
+	if m != mode and m != Mode.NORMAL:
+		match m:
+			Mode.ATTACK_MOVE:
+				game.notify("Attack-move: clique no destino", "info")
+			Mode.SELL:
+				game.notify("Modo vender: clique num prédio seu", "info")
+			Mode.REPAIR:
+				game.notify("Modo reparar: clique num prédio seu", "info")
 	mode = m
 	if m != Mode.PLACE:
 		world.ghost.id = ""
@@ -98,6 +106,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var k := event as InputEventKey
 		if not k.pressed:
 			return
+		if k.keycode >= KEY_1 and k.keycode <= KEY_9:
+			var gi := int(k.keycode) - int(KEY_1)
+			if k.ctrl_pressed:
+				game.assign_group(gi, game.selection)
+			else:
+				game.select_group(gi, k.shift_pressed)
+			get_viewport().set_input_as_handled()
+			return
+
 		match k.keycode:
 			KEY_ESCAPE:
 				cancel_mode()

@@ -15,8 +15,8 @@ var failed := 0
 var _move_target := Vector2.ZERO
 
 var _steps: Array[String] = [
-	"s0_transformada", "s0b_cam_begin", "s0c_cam_pan",
-	"s1_select", "s2_move", "s2b_progress",
+	"s0_transformada", "s0a_fog", "s0b_cam_begin", "s0c_cam_pan",
+	"s1_select", "s1b_groups", "s2_move", "s2b_progress",
 	"s3_build", "s4_wait_build", "s5_place", "s6_sell",
 	"s7_victory", "s8_done",
 ]
@@ -86,6 +86,16 @@ func s0_transformada() -> bool:
 	return true
 
 
+# --- 0a: névoa de guerra (memória + ocultação da base inimiga) -----------------
+func s0a_fog() -> bool:
+	var n: int = main.world.seen_count()
+	_check("fog_tem_memoria", n > 0, "celulas_vistas=" + str(n))
+	var idx: int = main.world.grid.idx(112, 16)
+	var base_seen: bool = main.world.seen[idx] != 0
+	_check("base_inimiga_oculta", not base_seen, "vista=" + str(base_seen))
+	return true
+
+
 # --- 0b/0c: a câmera realmente se move com as setas ----------------------------
 func s0b_cam_begin() -> bool:
 	# em headless o mouse fica em (0,0) e a rolagem por borda empurraria a
@@ -117,6 +127,20 @@ func s1_select() -> bool:
 	var sel: Array = game.selected_units()
 	_check("marquee_seleciona", sel.size() >= 4, "n=%d" % sel.size())
 	return sel.size() >= 4
+
+
+# --- 1b: grupos de controle (Ctrl+1..9) ----------------------------------------
+func s1b_groups() -> bool:
+	var before: int = game.selected_units().size()
+	if before == 0:
+		_check("grupos_ctrl", false, "nada selecionado no passo anterior")
+		return true
+	game.assign_group(0, game.selection)
+	game.clear_selection()
+	game.select_group(0, false)
+	var after: int = game.selected_units().size()
+	_check("grupos_ctrl", after == before, "antes=%d depois=%d" % [before, after])
+	return after == before
 
 
 # --- 2: ordem de movimento (botão direito) ------------------------------------

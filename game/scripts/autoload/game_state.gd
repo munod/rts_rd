@@ -33,6 +33,49 @@ var elapsed := 0.0
 func _ready() -> void:
 	unit_defs = Content.units()
 	building_defs = Content.buildings()
+	for i in 9:
+		control_groups.append([])
+
+
+# ---------------------------------------------------------------------------
+# Grupos de controle (GDD 06 — Ctrl+1..9 / 1..9 / Shift+1..9)
+# ---------------------------------------------------------------------------
+var control_groups: Array = []
+
+
+func assign_group(idx: int, items: Array) -> void:
+	var g := []
+	for it in items:
+		if is_instance_valid(it) and it.has_method("is_unit") and it.is_unit() \
+				and it.owner_id == HUMAN_PLAYER and it.alive():
+			g.append(it)
+	control_groups[idx] = g
+	notify("Grupo %d: %d unidade(s)" % [idx + 1, g.size()], "info")
+
+
+## Retorna só as unidades do grupo que ainda estão vivas (e limpa a lista).
+func group_units(idx: int) -> Array:
+	var out := []
+	for it in control_groups[idx]:
+		if is_instance_valid(it) and it.has_method("alive") and it.alive():
+			out.append(it)
+	control_groups[idx] = out
+	return out
+
+
+func select_group(idx: int, additive: bool) -> void:
+	var units := group_units(idx)
+	if units.is_empty():
+		notify("Grupo %d vazio — selecione e use Ctrl+%d" % [idx + 1, idx + 1], "error")
+		return
+	if additive:
+		var sel := selection.duplicate()
+		for u in units:
+			if not sel.has(u):
+				sel.append(u)
+		set_selection(sel)
+	else:
+		set_selection(units)
 
 
 func _process(delta: float) -> void:
