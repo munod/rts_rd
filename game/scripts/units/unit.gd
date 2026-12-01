@@ -37,6 +37,8 @@ var _deposit_timer := 0.0
 var _retries := 0
 ## inércia da direção (evita o sprite girando a todo frame)
 var _face_timer := 0.0
+## melhor distância ao destino desde o último caminho
+var _goal_dist := INF
 var _msg_cd := 0.0
 
 var world = null
@@ -199,6 +201,7 @@ func set_path_to(pos: Vector2) -> void:
 		p.remove_at(0)
 	path = p
 	path_index = 0
+	_goal_dist = position.distance_to(p[p.size() - 1])
 	PathLog.event("PATH_OK", self,
 		"len=%d de=(%d,%d) para=(%d,%d)" % [p.size(), from_cell.x, from_cell.y, to_cell.x, to_cell.y], 0.6)
 
@@ -261,6 +264,21 @@ func _move_tick(delta: float) -> void:
 				home_pos = position
 			queue_redraw()
 	else:
+		# Desvio local: se há vizinho sobreposto À FRENTE, gira o movimento
+		# para o lado livre em vez de bater nele. Sem isso duas unidades
+		# brigavam pelo mesmo waypoint e orbitavam uma na outra (o vídeo do
+		# jogador) — a separação empurrava e o caminho puxava de volta.
+		var blocker = _blocking_ahead(to)
+		if blocker != null:
+			var perp := Vector2(-to.y, to.x)
+			if perp.length_squared() < 0.001:
+				perp = Vector2(-to.y, to.x)
+			perp = perp.normalized()
+			var side := perp
+			if not _can_stand(position + side * 8.0):
+				side = -side
+			to = (to.normalized() * 0.35 + side).normalized() * to.length()
+			dist = to.length()
 		var next := position + to / dist * step
 		if _can_stand(next):
 			position = next
@@ -294,15 +312,25 @@ func _track_progress(delta: float) -> void:
 		_last_pos = position
 		stuck_timer = 0.0
 		return
-	if (position - _last_pos).length() > 0.3:
-		_last_pos = position
+
+	# Métrica: aproximação do DESTINO FINAL (não do waypoint atual).
+	# Medir só "a posição mudou" era cego: duas unidades brigando pelo mesmo
+	# waypoint orbitavam uma na outra (o vídeo do jogador mostra exatamente
+	# isso: (196,1287)↔(203,1288) a cada frame) e passavam por "andando".
+	var goal: Vector2 = path[path.size() - 1]
+	var dg := position.distance_to(goal)
+	if dg < _goal_dist - 2.0:
+		_goal_dist = dg
 		stuck_timer = 0.0
 		_retries = 0
 	else:
 		stuck_timer += delta
-		if stuck_timer > 2.0:
+		_last_pos = position
+		# Limiar PROGRESSIVO: rápido na 1ª detecção (é o bug visível de
+		# unidades orbitando), paciente nas seguintes (deixa a multidão
+		# resolver sozinha antes de recaminhar de novo).
+		if stuck_timer > 1.2 * float(_retries + 1):
 			_repath_or_stop()
-
 
 ## A unidade QUER andar? (uma que está em alcance atirando parou de propósito)
 func _wants_progress() -> bool:
@@ -348,6 +376,24 @@ func _update_facing(to: Vector2, delta: float) -> void:
 		_face_timer = 0.0
 		PathLog.event("FACE", self,
 			"vira para " + ("direita" if want > 0.0 else "esquerda"), 2.0)
+
+
+## Há alguma unidade sobreposta e à frente da direção desejada?
+func _blocking_ahead(dir: Vector2):
+	if world == null:
+		return null
+	var d: Vector2 = dir.normalized()
+	for other in world.neighbor_units(position, SEPARATION_RADIUS * 2.0):
+		if other == self or not other.alive():
+			continue
+		var rel: Vector2 = other.position - position
+		var dist: float = rel.length()
+		if dist >= radius() + other.radius():
+			continue
+		if dist > 0.001 and rel.dot(d) <= 0.0:
+			continue
+		return other
+	return null
 
 
 ## O centro da unidade só pode estar em célula andável (sem atravessar paredes).

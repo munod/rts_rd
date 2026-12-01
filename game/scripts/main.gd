@@ -62,6 +62,12 @@ func _ready() -> void:
 		smoke.game = game
 		add_child(smoke)
 
+	if OS.get_environment("RTS_REPRO") == "1":
+		var repro: Node = ReproSpin.new()
+		repro.main = self
+		repro.game = game
+		add_child(repro)
+
 
 func _spawn_bases() -> void:
 	_spawn_base(0, Vector2i(15, 76))

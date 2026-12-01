@@ -1,0 +1,15 @@
+# RTS path log — 2026-12-01T15:25:07
+# cols: t(ms)  evento  unidade  estado  pos  detalhe
+   1158  PATH_OK      #900151   HARVEST       (264,1302)      len=11 de=(16,81) para=(8,72)
+   1159  PATH_OK      #895104   HARVEST       (1800,310)      len=4 de=(112,19) para=(116,23)
+   1648  ORDER_MOVE   #677368   IDLE          (216,1320)      para=(200,1176)
+   1648  PATH_OK      #677368   MOVE          (216,1320)      len=9 de=(13,82) para=(12,73)
+   1648  ORDER_MOVE   #454585   IDLE          (231,1320)      para=(184,1160)
+   1648  PATH_OK      #454585   MOVE          (231,1320)      len=10 de=(14,82) para=(11,72)
+   1648  ORDER_MOVE   #231802   IDLE          (247,1321)      para=(200,1160)
+   1648  PATH_OK      #231802   MOVE          (247,1321)      len=10 de=(15,82) para=(12,72)
+   1648  ORDER_MOVE   #9019     IDLE          (264,1320)      para=(216,1160)
+   1648  PATH_OK      #9019     MOVE          (264,1320)      len=11 de=(16,82) para=(13,72)
+   3661  PATH_OK      #231802   MOVE          (216,1286)      len=8 de=(13,80) para=(12,72)
+   3661  STALL        #231802   MOVE          (216,1286)      rota ok, sem progresso (1/8)
+   4151  FACE         #231802   MOVE          (204,1262)      vira para esquerda

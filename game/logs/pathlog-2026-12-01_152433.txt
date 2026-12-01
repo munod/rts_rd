@@ -1,0 +1,2 @@
+# RTS path log — 2026-12-01T15:24:33
+# cols: t(ms)  evento  unidade  estado  pos  detalhe
