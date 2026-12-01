@@ -92,12 +92,37 @@ grep '#133071' <log>
 
 Medido em simulação de 60 s com `RTS_PATHLOG=1`:
 
-| Métrica | Antes | Depois |
-|---|---|---|
-| `GIVEUP` (unidade desistindo) | 10 | **0** |
-| `SUSPEITAS` | 3 | 1–2 (transientes de multidão) |
-| `PATH_RETRY` (sem rota) | 13 | 2 |
-| Unidades presas na telemetria | — | **0 em 28/28 amostras** |
+| Métrica | 1ª medição | 2ª medição | Final |
+|---|---|---|---|
+| `GIVEUP` (unidade desistindo) | 10 | 6 | **0** |
+| `STALL` (rota ok, sem progresso) | 24 | 20 | **0** |
+| `REPATH` | 34 | 11 | **0** |
+| `PATH_RETRY` (sem rota) | 13 | 2 | **0** |
+| Unidades presas (telemetria) | — | — | **0 em 28/28 amostras** |
 
-O que restou (`sem_progresso=1.5s path=13/114`) é **atroso normal de multidão**
-— a unidade recaminha e continua; não é travamento permanente.
+### O que o log de uma sessão de 26 min revelou
+
+Linha que se repetia por 10 s para a mesma unidade:
+
+```
+PATH_OK  #411880 ATK (1864,279) len=1 de=(116,17) para=(115,18)
+STALL    #411880 ATK (1864,279) rota ok, sem progresso (1/8)
+...
+STALL    #411880 ATK (1864,279) rota ok, sem progresso (5/8)
+```
+
+Dois defeitos distintos, ambos corrigidos:
+
+1. **Detector de travamento cego** — medía o progresso *antes* do empurrão da
+   separação. `position + move` batia com `_last_pos` mesmo com o deslocamento
+   líquido zero, ou marcava como "presa" uma unidade que estava **em alcance
+   atirando parada de propósito**. Agora mede **depois** da separação e só
+   conta quando a unidade de fato *quer* andar (`_wants_progress`, que
+   exclui quem está em alcance do próprio alvo).
+2. **Empurrão contra o caminho (tug-of-war)** — quando o vizinho estava logo à
+   frente, a força apontava *contra* o desejado; a projeção perpendicular a
+   deixava ~zero e a unidade não desviava. Agora a componente contrária é
+   **convertida em desvio lateral** (nunca se empurra para trás).
+
+Terceiro ajuste: duas unidades **paradas e sobrepostas** agora se separam
+(normalmente); só quem está *passando* é que não faz a parada ceder passagem.

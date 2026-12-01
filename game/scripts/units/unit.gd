@@ -108,7 +108,7 @@ func state_name() -> String:
 func suspicion() -> String:
 	if state == S.DEAD or world == null:
 		return ""
-	if _retries > 0:
+	if _retries >= 3:
 		if state == S.RETURN or state == S.HARVEST:
 			return "coletor tentativas=%d" % _retries
 		return "tentativas_esgotadas=%d alvo=(%d,%d)" % [
@@ -230,6 +230,7 @@ func _physics_process(delta: float) -> void:
 
 	# separação roda DEPOIS do caminho: o caminho tem prioridade sobre o empurrão
 	_apply_separation(delta)
+	_track_progress(delta)
 
 
 func _move_tick(delta: float) -> void:
@@ -278,8 +279,20 @@ func _move_tick(delta: float) -> void:
 				return
 		facing = signf(to.x) if absf(to.x) > 0.5 else facing
 
-	# detecção de "preso"
-	if (position - _last_pos).length() > 0.4:
+	queue_redraw()
+
+
+## Mede o progresso DEPOIS da separação. Antes media-se dentro de _move_tick,
+## antes do empurrão: se a separação cancelava o movimento, a posição via
+## `position + move` batia com `_last_pos` e o detector ficava cego — ou,
+## pior, marcava como "presa" uma unidade que simplesmente não tinha como
+## andar (empurrão contra o caminho).
+func _track_progress(delta: float) -> void:
+	if state == S.DEAD or not _wants_progress() or path.is_empty():
+		_last_pos = position
+		stuck_timer = 0.0
+		return
+	if (position - _last_pos).length() > 0.3:
 		_last_pos = position
 		stuck_timer = 0.0
 		_retries = 0
@@ -288,7 +301,23 @@ func _move_tick(delta: float) -> void:
 		if stuck_timer > 2.0:
 			_repath_or_stop()
 
-	queue_redraw()
+
+## A unidade QUER andar? (uma que está em alcance atirando parou de propósito)
+func _wants_progress() -> bool:
+	match state:
+		S.MOVE, S.ATTACK_MOVE:
+			return true
+		S.ATTACK:
+			return not _in_reach()
+	return false
+
+
+## Está ao alcance do próprio alvo? (não é travamento, é combate)
+func _in_reach() -> bool:
+	if attack_target == null or not is_instance_valid(attack_target):
+		return false
+	var reach := def.attack_range * Grid.CELL + radius() + _target_radius()
+	return position.distance_to(attack_target.position) <= reach
 
 
 ## O centro da unidade só pode estar em célula andável (sem atravessar paredes).
@@ -452,8 +481,13 @@ func _apply_separation(_delta: float) -> void:
 		#     unidades em posição não devem ser arrastadas por quem passa.
 		#     Só cede se estiverem bem sobrepostas (precisam mesmo separar).
 		var strength := 1.0
-		if state == S.IDLE and path.is_empty() and d >= min_d * 0.5:
-			strength = 0.0
+		if state == S.IDLE and path.is_empty():
+			# Duas paradas e sobrepostas → separam normalmente (ninguém está
+			# "passando", então não há ninguém para ceder passagem).
+			var both_idle: bool = other.state == S.IDLE and other.path.is_empty()
+			if not both_idle and d >= min_d * 0.5:
+				# parada sendo atropelada por quem passa → não cede
+				strength = 0.0
 		if d < 0.001:
 			# empilhadas no MESMO ponto: direção própria por unidade, senão
 			# todas recebem o mesmo empurrão e nunca se separam
@@ -472,9 +506,17 @@ func _apply_separation(_delta: float) -> void:
 		var desired := path[path_index] - position
 		if desired.length_squared() > 1.0:
 			var dir := desired.normalized()
-			var perp := push - dir * push.dot(dir)
-			if perp.length() >= push.length() * 0.25:
-				push = perp
+			var along := push.dot(dir)
+			if along < 0.0:
+				# O empurrão aponta CONTRA o caminho (vizinho logo à frente).
+				# Removê-lo só (projeção perpendicular) deixava a força ~zero e
+				# a unidade não desviava; mantê-lo gerava o "tug-of-war" que
+				# cancelava o movimento todo frame. converte em desvio lateral:
+				var back := -along
+				var side := Vector2(-dir.y, dir.x)
+				if not _can_stand(position + side * 6.0):
+					side = -side
+				push = (push - dir * along) + side * back
 
 	if push == Vector2.ZERO:
 		return
