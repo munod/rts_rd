@@ -283,35 +283,40 @@ func _draw() -> void:
 
 	var base := _c(col.darkened(0.25), alpha)
 	var body := _c(col.lightened(0.05), alpha)
+	var tex := SpriteBank.building_texture(def.id)
 
-	# sombra + corpo
+	# sombra + planta do terreno (marca o footprint e a facção)
 	draw_rect(rect.grow(2.0), Color(0, 0, 0, 0.35 * alpha), true)
-	draw_rect(rect, body, true)
-	draw_rect(rect, Color(0, 0, 0, 0.75 * alpha), false, 2.0)
+	draw_rect(rect, _c(col.darkened(0.6), alpha * 0.6), true)
+	draw_rect(rect, _c(col, alpha * 0.9), false, 1.0)
 
-	# "telhado" interno
-	var inner := rect.grow(-5.0)
-	draw_rect(inner, base, true)
-
-	# detalhe por tipo
-	match def.id:
-		"power", "apower":
-			draw_circle(Vector2.ZERO, rect.size.x * 0.16, _c(Color("#FFB300"), alpha))
-			draw_circle(Vector2.ZERO, rect.size.x * 0.09, _c(Color("#FFF176"), alpha))
-		"refinery":
-			draw_rect(Rect2(-rect.size.x * 0.3, -rect.size.y * 0.1, rect.size.x * 0.6, rect.size.y * 0.25), _c(Color("#C9A227"), alpha), true)
-		"silo":
-			draw_circle(Vector2.ZERO, rect.size.x * 0.22, _c(Color("#C9A227"), alpha))
-		"radar":
-			draw_arc(Vector2.ZERO, rect.size.x * 0.24, 0, TAU, 16, _c(Color("#8ED8FF"), alpha), 2.0, true)
-		"tesla":
-			draw_polyline(PackedVector2Array([Vector2(0, -10), Vector2(-5, 4), Vector2(5, -3), Vector2(0, 10)]),
-				_c(Color("#8ED8FF"), alpha), 2.0)
-		"pillbox", "turret", "flametower":
-			draw_circle(Vector2.ZERO, rect.size.x * 0.2, Color(0, 0, 0, 0.5 * alpha))
-		_:
-			draw_rect(Rect2(-rect.size.x * 0.22, -rect.size.y * 0.22, rect.size.x * 0.44, rect.size.y * 0.44),
-				Color(0, 0, 0, 0.35 * alpha), true)
+	if tex != null:
+		# sprite centrado no footprint, sem esticar (3×2 mantém 32px centrais)
+		var tsize := tex.get_size()
+		draw_texture_rect(tex, Rect2(-tsize * 0.5, tsize), false, Color(1, 1, 1, alpha))
+	else:
+		# placeholder procedural (usado quando o PNG ainda não existe)
+		draw_rect(rect, body, true)
+		draw_rect(rect, Color(0, 0, 0, 0.75 * alpha), false, 2.0)
+		draw_rect(rect.grow(-5.0), base, true)
+		match def.id:
+			"power", "apower":
+				draw_circle(Vector2.ZERO, rect.size.x * 0.16, _c(Color("#FFB300"), alpha))
+				draw_circle(Vector2.ZERO, rect.size.x * 0.09, _c(Color("#FFF176"), alpha))
+			"refinery":
+				draw_rect(Rect2(-rect.size.x * 0.3, -rect.size.y * 0.1, rect.size.x * 0.6, rect.size.y * 0.25), _c(Color("#C9A227"), alpha), true)
+			"silo":
+				draw_circle(Vector2.ZERO, rect.size.x * 0.22, _c(Color("#C9A227"), alpha))
+			"radar":
+				draw_arc(Vector2.ZERO, rect.size.x * 0.24, 0, TAU, 16, _c(Color("#8ED8FF"), alpha), 2.0, true)
+			"tesla":
+				draw_polyline(PackedVector2Array([Vector2(0, -10), Vector2(-5, 4), Vector2(5, -3), Vector2(0, 10)]),
+					_c(Color("#8ED8FF"), alpha), 2.0)
+			"pillbox", "turret", "flametower":
+				draw_circle(Vector2.ZERO, rect.size.x * 0.2, Color(0, 0, 0, 0.5 * alpha))
+			_:
+				draw_rect(Rect2(-rect.size.x * 0.22, -rect.size.y * 0.22, rect.size.x * 0.44, rect.size.y * 0.44),
+					Color(0, 0, 0, 0.35 * alpha), true)
 
 	# defesa desligada por energia
 	if def.is_defense and is_active() and not game.has_power(owner_id):

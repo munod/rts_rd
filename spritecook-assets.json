@@ -1,0 +1,20 @@
+{
+  "project": "717415fb-8316-4efb-b676-d6a46e716f36",
+  "assets": [
+    {
+      "asset_id": "e0b5840e-b6ab-49f2-b88c-f77169e47940",
+      "sha12": "bcb653b12d44",
+      "label": "folha 3x3 de unidades"
+    },
+    {
+      "asset_id": "9ec3699d-bba4-409e-8f4e-1c223359a053",
+      "sha12": "750f93c4401a",
+      "label": "folha 4x4 de construcoes"
+    },
+    {
+      "asset_id": "bcf71640-b06f-4977-9d45-5c24fc555261",
+      "sha12": "b6704a824739",
+      "label": "soldado rocket"
+    }
+  ]
+}

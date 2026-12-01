@@ -64,10 +64,17 @@ Status: **complete**
 - [x] Condição de vitória (sem QG e sem produção) + tela de fim
 Status: **complete**
 
-### M8 — Arte & feedback ⏳
-- [ ] Sprites pixel art (SpriteCook): unidades, prédios, terreno, ícones
-- [ ] Explosões, sons, trilhas
-Status: **pending** (hoje há placeholders procedurais: formas + barras de HP)
+### M8 — Arte & feedback 🟡
+- [x] **Unidades (10)** — SpriteCook, folha 3×3 + soldado rocket
+- [x] **Construções (16)** — SpriteCook, folha 4×4 com style reference
+- [x] Normalização (`tools/normalize_sprites.py`): remove pixels órfãos por
+      componente conexo, redimensiona com filtro point, centraliza em canvas
+- [x] `SpriteBank` autoload com cache + raio de conteúdo (alpha bbox)
+- [x] `Unit._draw` / `Building._draw` usam PNG com fallback procedural
+- [x] Manifesto `spritecook-assets.json` (asset_id + sha12)
+- [ ] Terreno (tileset) e ícones da sidebar
+- [ ] Explosões/efeitos animados, sons e trilha
+Status: **in_progress**
 
 ### M9 — Balanceamento ⏳
 - [ ] Tuning de custos/tempo com métricas (income/min, tempo até 1º tanque)

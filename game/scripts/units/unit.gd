@@ -462,34 +462,46 @@ func _draw() -> void:
 	var col := faction_color()
 	var r := radius()
 
-	# corpo
-	if def.is_infantry:
-		draw_circle(Vector2.ZERO, r, col)
-		draw_arc(Vector2.ZERO, r, 0, TAU, 12, Color(0, 0, 0, 0.65), 1.5, true)
-		if def.kind == "special" or def.role == "support":
-			draw_circle(Vector2.ZERO, 2.0, Color.WHITE)
-		if def.anti_infantry_onehit:
-			draw_circle(Vector2.ZERO, 3.0, Color("#E8E8E8"))
+	# --- corpo: sprite pixel art quando disponível (senão, placeholder) -------
+	var tex := SpriteBank.unit_texture(def.id)
+	var vis_r := r
+	if tex != null:
+		var tsize := tex.get_size()
+		vis_r = maxf(r, SpriteBank.content_half_extent(tex))
+		var rect := Rect2(-tsize * 0.5, tsize)
+		if facing < 0.0:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1.0, 1.0))
+			draw_texture_rect(tex, rect, false)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			draw_texture_rect(tex, rect, false)
 	else:
-		var w := r * 2.0
-		var h := r * 1.5
-		draw_rect(Rect2(-w * 0.5, -h * 0.5, w, h), col, true)
-		draw_rect(Rect2(-w * 0.5, -h * 0.5, w, h), Color(0, 0, 0, 0.7), false, 1.5)
-		# torre apontando para frente
-		var turret_dir := Vector2(facing, 0)
-		if attack_target != null and is_instance_valid(attack_target):
-			turret_dir = (attack_target.position - position).normalized()
-		draw_line(Vector2.ZERO, turret_dir * r * 1.1, Color(0, 0, 0, 0.75), 3.0)
-		draw_circle(Vector2.ZERO, r * 0.42, Color(col).lightened(0.18))
+		if def.is_infantry:
+			draw_circle(Vector2.ZERO, r, col)
+			draw_arc(Vector2.ZERO, r, 0, TAU, 12, Color(0, 0, 0, 0.65), 1.5, true)
+			if def.role == "support":
+				draw_circle(Vector2.ZERO, 2.0, Color.WHITE)
+			if def.anti_infantry_onehit:
+				draw_circle(Vector2.ZERO, 3.0, Color("#E8E8E8"))
+		else:
+			var w := r * 2.0
+			var h := r * 1.5
+			draw_rect(Rect2(-w * 0.5, -h * 0.5, w, h), col, true)
+			draw_rect(Rect2(-w * 0.5, -h * 0.5, w, h), Color(0, 0, 0, 0.7), false, 1.5)
+			var turret_dir := Vector2(facing, 0)
+			if attack_target != null and is_instance_valid(attack_target):
+				turret_dir = (attack_target.position - position).normalized()
+			draw_line(Vector2.ZERO, turret_dir * r * 1.1, Color(0, 0, 0, 0.75), 3.0)
+			draw_circle(Vector2.ZERO, r * 0.42, Color(col).lightened(0.18))
 
 	# seleção
 	if selected:
-		draw_arc(Vector2.ZERO, r + 3.0, 0, TAU, 20, sel_color(), 1.5, true)
+		draw_arc(Vector2.ZERO, vis_r + 3.0, 0, TAU, 20, sel_color(), 1.5, true)
 
 	# barra de vida
 	if hp < def.max_hp or selected:
-		var w := maxf(r * 2.0, 16.0)
-		var y := -r - 7.0
+		var w := maxf(vis_r * 2.0, 16.0)
+		var y := -vis_r - 7.0
 		draw_rect(Rect2(-w * 0.5, y, w, 3.0), Color(0, 0, 0, 0.6), true)
 		var ratio := clampf(hp / def.max_hp, 0.0, 1.0)
 		var hcol := Color("#4CAF50") if ratio > 0.5 else (Color("#FFC107") if ratio > 0.25 else Color("#F44336"))
@@ -498,4 +510,4 @@ func _draw() -> void:
 	# carga do coletor
 	if def.harvests and cargo > 0:
 		var ratio := clampf(float(cargo) / float(def.carry_capacity), 0.0, 1.0)
-		draw_rect(Rect2(-8, r + 3, 16 * ratio, 3.0), Color("#C9A227"), true)
+		draw_rect(Rect2(-8, vis_r + 3, 16 * ratio, 3.0), Color("#C9A227"), true)

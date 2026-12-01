@@ -70,9 +70,11 @@ func _spawn_bases() -> void:
 
 # --- telemetria de teste (RTS_DEBUG=1) --------------------------------------
 var _dbg_timer := 1.0
+var _shot_delay := -1.0
 
 
 func _process(delta: float) -> void:
+	_screenshot_tick(delta)
 	if OS.get_environment("RTS_DEBUG") != "1":
 		return
 	_dbg_timer -= delta
@@ -145,3 +147,29 @@ func _world_resources() -> int:
 		if g.grid.resource[i] != 0:
 			total += g.grid.resource_amount[i]
 	return total
+
+
+# --- captura de tela (RTS_SHOT=/caminho.png) ---------------------------------
+var _shot_done := false
+
+
+func _screenshot_tick(delta: float) -> void:
+	if _shot_done:
+		return
+	var path := OS.get_environment("RTS_SHOT")
+	if path == "":
+		return
+	if _shot_delay < 0.0:
+		_shot_delay = 3.0
+	_shot_delay -= delta
+	if _shot_delay > 0.0:
+		return
+	_shot_done = true
+	var tex = get_viewport().get_texture()
+	if tex == null:
+		return
+	var img := tex.get_image()
+	if img == null:
+		return
+	img.save_png(path)
+	print("[SHOT] salvo em " + path)
