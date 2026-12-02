@@ -69,11 +69,74 @@ colocação de prédio, venda de prédio, condição de vitória, unidades vivas
   ver `task_plan.md` → "Pendências em aberto".
 - `README.md` criado com screenshot, controles, estrutura e ferramentas.
 
+## Sessão 3 — 2026-12-01 (vídeo, diagnóstico e fechamento do orbitamento)
+
+### 🤖 Agente de análise de vídeo
+- **`.opencode/agents/video_analyst.md`** — subagente com modelo
+  **`opencode-go/glm-5.3-flash`** (GLM-5.3-Flash). Recebe o caminho de um MP4,
+  extrai frames com `ffmpeg` (`fps` configurável + `scale=iw*3:ih*3:flags=neighbor`,
+  obrigatório para pixel art), amplia o trecho suspeito com `-ss/-t/fps=10/crop`
+  e devolve relatório separando **observado × inferido**.
+- Permissões: leitura/grep/glob/shell liberados, `edit` negado exceto `/tmp/**`,
+  `subagent` negado. **Não edita código do projeto.**
+- Validado em 3 etapas: leitura de screenshot (passou), pipeline completo
+  (ffprobe + extração + leitura — precisou de `external_directory` em `/tmp/**`
+  para funcionar) e análise real do vídeo de combate.
+
+### 🎬 Repro de combate + vídeo
+- **`game/scripts/tests/repro_combat.gd`** (`RTS_REPRO_COMBAT=1`): pelotão de
+  10 × 6 inimigos, 3 fases de attack-move, reforço entre fases, câmera seguindo
+  o centróide, névoa desligada e traço por frame com **`goal`/`dgoal`**.
+- Gravado `game/recordings/combat.mp4` (28 s, 1280×720 @60) com
+  `--write-movie … --fixed-fps 60` e convertido com `ffmpeg`.
+- Ferramentas novas: `tools/detecta_orbita.py` (episódios de órbita: par em
+  contato + giro ≥90° + **centro parado**), `tools/analisa_orbita.py`
+  (oscilação A→B→A, "andou mas não progrediu", pares estáveis) e
+  `tools/compara_orbita.py` (A/B entre lotes de traços).
+
+### 🔍 Diagnóstico
+O `video_analyst` (visão) e o traço (números) convergiram, sem divergência:
+**classe B — órbita de verdade**, não sprite girando. 15 episódios em 28 s, o
+pior com **−488° de giro em 3,48 s**, distância travada em 10–18 px (= o mínimo
+da separação). **8 de 15** eram par `ATKMOVE` + `IDLE`. A coluna `susp` do jogo
+não capturou nenhum — o detector existente é cego para isso.
+
+Duas causas em `game/scripts/units/unit.gd`:
+
+1. **Waypoint ocupado** — `ARRIVAL_PX = 6 px` < mínimo da separação
+   (`radius+radius = 14 px`); com outra unidade em cima, `path_index` nunca
+   avançava. → `_tolerancia_com_ocupante()`.
+2. **Desvio local demais** — `_blocking_ahead()` girava ~70% perpendicular a
+   cada toque, tira-larga de 30 px para fora do waypoint. → `DEFLECT_AFTER`.
+
+**A/B (4 traços por condição):** episódios **13,2 → 4,5 (−66%)**, segundos em
+órbita **6,96 → 2,40 (−65%)**, `path_index` congelado **48,8 → 38,8 (−20%)**.
+
+### 🐛 Achado lateral (registrado, não corrigido)
+`unit.gd:535` — `not attack_target.has_method("is_building")` é **sempre
+false**: `Unit` e `Building` definem `is_building()`. Ramo morto → unidades em
+attack-move **nunca entram em `ATTACK`**; o único caminho vivo é a retaliação
+em `take_damage` (linha 664). Corrigir muda o ritmo de combate e cai no
+balanceamento (M9), então ficou registrado no `task_plan.md`.
+
+### 🧪 Verificação
+| Teste | Resultado |
+|---|---|
+| `snap run godot-4 --headless --path game --import` | 0 erros |
+| `RTS_SMOKE=1 …` | **25/25 PASS** |
+| `RTS_DEBUG=1 … --quit-after 45000` (300 s) | 0 erros, 0 fogo amigo |
+
+### ⚠️ Ambiente mudou
+`~/.local/bin/godot` **não existe mais** e `godot` não está no `PATH`.
+O binário é o snap: **`snap run godot-4`** (4.7.2 stable mono — mesma versão).
+`README.md`, `task_plan.md` e este arquivo foram atualizados.
+
 ## Ambiente
-- `godot --version` → 4.7.2.stable.mono
-- Run do jogo: `godot --path game`
-- Debug: `RTS_DEBUG=1 godot --headless --path game --quit-after 45000`
-- Teste: `RTS_SMOKE=1 godot --headless --path game`
+- `snap run godot-4 --version` → 4.7.2.stable.mono.official
+- Run do jogo: `snap run godot-4 --path game`
+- Debug: `RTS_DEBUG=1 snap run godot-4 --headless --path game --quit-after 45000`
+- Teste: `RTS_SMOKE=1 snap run godot-4 --headless --path game`
+- Repro de combate: `RTS_REPRO_COMBAT=1 snap run godot-4 --headless --path game`
 
 ## Decisões registradas
 - Economia: minério **1 cr/unidade**, gem **2 cr/unidade**, célula 400,

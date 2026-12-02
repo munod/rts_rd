@@ -5,7 +5,9 @@ Criar um GDD completo (PT-BR) sobre Red Alert e desenvolver um vertical slice
 jogável de RTS 1v1 vs IA em Godot 4.7, estilo Red Alert, com pixel art top-down.
 
 ## Decisions (fixadas com o usuário)
-- Engine: **Godot 4.7.2 stable (mono)** (`~/.local/bin/godot`)
+- Engine: **Godot 4.7.2 stable (mono)** — binário no snap: `snap run godot-4`
+  (o `~/.local/bin/godot` citado em versões anteriores deste plano **não existe
+  mais**; `godot` também não está no `PATH`)
 - Escopo MVP: **vertical slice 1v1 vs IA**
 - Arte: **pixel art top-down** (gerada via SpriteCook)
 - GDD: **Português, Markdown**, em `docs/`
@@ -72,7 +74,9 @@ Status: **complete**
 - [x] `SpriteBank` autoload com cache + raio de conteúdo (alpha bbox)
 - [x] `Unit._draw` / `Building._draw` usam PNG com fallback procedural
 - [x] Manifesto `spritecook-assets.json` (asset_id + sha12)
-- [ ] Terreno (tileset) e ícones da sidebar
+- [x] Terreno (tileset) e ícones da sidebar — commit `c462599`
+      (`world.gd:_bake_terrain()` assa os tiles 16×16; `SpriteBank.icon_texture()`
+      alimenta os 31 botões da sidebar)
 - [ ] Explosões/efeitos animados, sons e trilha
 Status: **in_progress**
 
@@ -84,32 +88,41 @@ Status: **pending**
 ## Verificação automatizada
 | Teste | Comando | Status |
 |---|---|---|
-| Import/parse | `godot --headless --path game --import` | ✅ 0 erros |
-| Smoke 12 checagens | `RTS_SMOKE=1 godot --headless --path game` | ✅ 12/12 |
-| Simulação 300 s | `RTS_DEBUG=1 godot --headless --path game --quit-after 45000` | ✅ 0 erros, 0 fogo amigo |
+| Import/parse | `snap run godot-4 --headless --path game --import` | ✅ 0 erros |
+| Smoke | `RTS_SMOKE=1 snap run godot-4 --headless --path game` | ✅ 25/25 |
+| Simulação 300 s | `RTS_DEBUG=1 snap run godot-4 --headless --path game --quit-after 45000` | ✅ 0 erros, 0 fogo amigo |
+| Repro de combate | `RTS_REPRO_COMBAT=1 snap run godot-4 --headless --path game` | ✅ grava `game/recordings/trace_combat.txt` |
+| Medição de órbita | `python3 tools/compara_orbita.py pre_*.txt -- post_*.txt` | ✅ −66% episódios |
 
 Cobertura do smoke: transformada tela⇄mundo, marquee, ordem de movimento,
 aproximação ao destino, fila de construção, modo de posicionamento, colocação
-de prédio, venda de prédio, condição de vitória, unidades vivas.
+de prédio, venda de prédio, condição de vitória, unidades vivas, espaçamento
+entre prédios, evacuação, anti-travamento, espalhamento, posição mantida,
+facing estável, formação de veículos.
 
 ## Pendências em aberto (retomar no próximo ciclo)
 
-### 1. Orbitamento esporádico durante COMBATE e deslocamento 🔴
-- **Relato do jogador:** "acontece algumas vezes durante o combate e no caminhar".
-- **Não reproduzido ainda**: o `RTS_REPRO` usa campo aberto **sem inimigo** e o
-  problema não aparece nele.
-- **Evidência a favor de que não é permanente:** log de 24 min com
-  `RTS_PATHLOG=1` → 0 `GIVEUP`, 2 `STALL`, 0 `SUSPEITAS`, 1432 `PATH_OK`.
-- **Próximo passo:** variante do `RTS_REPRO` **com combate** (inimigo em alcance
-  das unidades, gerando estados `ATK`/`ATKMOVE`) + traço por frame.
-- **Hipóteses a testar nessa variante:**
-  1. coluna de unidades brigando pelo mesmo waypoint durante avanço;
-  2. empurrão da separação × caminho durante perseguição (`_combat_tick`
-     re-patha o tempo todo);
-  3. `_blocking_ahead` girando o movimento demais em multidão;
-  4. `_update_facing` chamado pelo ramo "em alcance" de unidades `IDLE`
-     (225 `FACE` em estado IDLE no log) — vale conferir se não está girando
-     unidade parada que não deveria.
+### 1. ~~Orbitamento esporádico~~ ✅ FECHADO (sessão 3, 2026-12-01)
+Diagnosticado com `RTS_REPRO_COMBAT=1` + vídeo de 28 s + traço por frame, e
+fechado com duas correções em `game/scripts/units/unit.gd`:
+
+- **Causa 1 — waypoint ocupado.** `ARRIVAL_PX = 6 px` era menor que o mínimo
+  da separação (`radius+radius = 14 px`): enquanto outra unidade estava em cima
+  do waypoint, `path_index` nunca avançava. → `_tolerancia_com_ocupante()`.
+- **Causa 2 — desvio local demais.** `_blocking_ahead()` girava o movimento
+  ~70% perpendicular a cada toque, gerando tira-larga de 30 px para fora do
+  waypoint. → `DEFLECT_AFTER = 0,25 s` (só desvia quem já está sem progresso).
+
+A/B com 4 traços por condição: episódios **13,2 → 4,5 (−66%)**, segundos em
+órbita **6,96 → 2,40 (−65%)**, `path_index` congelado **48,8 → 38,8 (−20%)**.
+Ver `README.md` → "Orbitamento esporádico".
+
+**Achado lateral (não corrigido):** `unit.gd:535` tem um ramo morto —
+`not attack_target.has_method("is_building")` é sempre `false` porque `Unit`
+**e** `Building` definem `is_building()`. Unidades em attack-move **nunca entram
+em `ATTACK`** pelo caminho normal; o único caminho vivo é a retaliação em
+`take_damage` (linha 664). Efeito: atravessam o inimigo sem parar e viram
+`IDLE` em pleno combate. Corrigir pode mexer no balanceamento (M9).
 
 ### 2. M8 — áudio e efeitos
 Nenhum som existe ainda (sem `AudioStream` em todo o projeto). Explosões e

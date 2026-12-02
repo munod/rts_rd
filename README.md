@@ -11,10 +11,16 @@ sistema de armaduras e duas facções assimétricas.
 
 ## Como rodar
 
-Requisito: **Godot 4.7.x** (testado na 4.7.2 stable).
+Requisito: **Godot 4.7.x** (testado na 4.7.2 stable mono).
 
 ```bash
 godot --path game
+```
+
+Nesta máquina o binário está no snap e não existe `godot` no `PATH`:
+
+```bash
+snap run godot-4 --path game
 ```
 
 É só isso — não há etapa de build nem dependências externas.
@@ -74,8 +80,9 @@ game/
     ├── systems/       build_system, input_controller
     ├── ai/            ai_controller
     ├── ui/            hud
-    └── tests/         smoke_test, repro_spin
-tools/                 normalização de sprites e de tiles
+    └── tests/         smoke_test, repro_spin, repro_combat
+tools/                 normalização de sprites e de tiles + análise de órbita
+.opencode/agents/      video_analyst (analisa vídeos de gameplay frame a frame)
 ```
 
 O balanceamento todo está em **`game/scripts/data/content.gd`** — editar ali
@@ -87,12 +94,26 @@ muda o jogo sem tocar em lógica.
 
 | Comando | O que faz |
 |---|---|
-| `RTS_PATHLOG=1 godot --path game` | grava `game/logs/pathlog-*.txt` com ordens, caminhos, colisões, viradas e unidades suspeitas |
-| `RTS_REPRO=1 godot --path game` | reproduz um cenário fixo e grava o traço por frame em `/tmp/repro/trace.txt` |
+| `RTS_PATHLOG=1 …` | grava `game/logs/pathlog-*.txt` com ordens, caminhos, colisões, viradas e unidades suspeitas |
+| `RTS_REPRO=1 …` | cenário fixo **sem inimigo**; traço por frame em `/tmp/repro/trace.txt` |
 | `RTS_REPRO_SHOTS=1` | com o acima, também salva os frames em PNG |
+| `RTS_REPRO_COMBAT=1 …` | cenário **com combate** em 3 fases (o que reproduz a órbita); traço com `goal`/`dgoal` em `game/recordings/trace_combat.txt` |
 | `RTS_DEBUG=1 … --quit-after N` | telemetria no console (créditos, energia, unidades presas) |
 | `RTS_SHOT=/caminho.png` | captura um frame e fecha |
 | `RTS_SMOKE=1 …` | roda a suíte de testes (25 verificações) e fecha |
+| `--write-movie <arq>.avi --fixed-fps 60` | grava vídeo determinístico (movie maker do Godot); converter com `ffmpeg -i a.avi -c:v libx264 a.mp4` |
+
+Análise do traço (Python, sem dependências externas):
+
+```bash
+python3 tools/detecta_orbita.py  game/recordings/trace_combat.txt   # episódios de órbita
+python3 tools/analisa_orbita.py  game/recordings/trace_combat.txt   # oscilação / pares
+python3 tools/compara_orbita.py  pre_*.txt -- post_*.txt            # A/B antes × depois
+```
+
+O agente **`video_analyst`** (`.opencode/agents/video_analyst.md`, modelo
+GLM-5.3-Flash) recebe um MP4 e devolve o que acontece nele: extrai frames com
+`ffmpeg`, amplia 3× com `flags=neighbor` e separa *observado* de *inferido*.
 
 Guia de leitura do log: [`docs/10-debug.md`](docs/10-debug.md).
 
@@ -109,15 +130,40 @@ Guia de leitura do log: [`docs/10-debug.md`](docs/10-debug.md).
 | M9 balanceamento + 3 dificuldades | ⏳ |
 | Fase 2 (naval, aéreo, campanha, superarmas, multiplayer, formação dinâmica com líder) | ⏳ |
 
-### Pendência registrada — orbitamento esporádico
+### Orbitamento esporádico — resolvido (verificado por A/B)
 
-> Acontece **algumas vezes durante o combate e ao caminhar** (relato do jogador).
-> O cenário do `RTS_REPRO` usa campo aberto sem inimigo e **não reproduz**.
-> Log de 24 min com `RTS_PATHLOG=1` mostrou métricas limpas (0 `GIVEUP`,
-> 2 `STALL`, 0 `SUSPEITAS`), então o próximo passo é uma **variante de
-> repro com combate** e traço por frame. Hipóteses: coluna brigando pelo
-> mesmo waypoint, empurrão × caminho durante perseguição, e `_blocking_ahead`
-> girando demais em multidão.
+> **Relato:** "acontece algumas vezes durante o combate e no caminhar".
+> O `RTS_REPRO` original usava campo aberto **sem inimigo** e nunca reproduzia.
+
+**Como foi diagnosticado.** Criou-se a variante **`RTS_REPRO_COMBAT=1`**
+(`game/scripts/tests/repro_combat.gd`): pelotão de 10 × grupo inimigo, 3 fases
+de attack-move, reforços, câmera seguindo o centróide, névoa desligada e traço
+**por frame** com `goal`/`dgoal`. Gravou-se um vídeo de 28 s com o movie maker
+do Godot (`game/recordings/combat.mp4`) e ele foi analisado frame a frame pelo
+agente `video_analyst` (GLM-5.3-Flash), em paralelo com o traço numérico.
+
+**Duas causas, ambas em `game/scripts/units/unit.gd`:**
+
+1. **Waypoint ocupado** — a tolerância de chegada é `ARRIVAL_PX = 6 px`, mas a
+   separação mantém duas unidades a `radius+radius = 14 px`. Enquanto outra
+   unidade estava sentada em cima do waypoint, `path_index` **nunca** avançava.
+   Corrigido com `_tolerancia_com_ocupante()`: com ocupante, a tolerância vira
+   `radius+radius+6 px` e o índice avança (sem `position = goal`, senão a
+   unidade seria teleportada para cima do vizinho).
+2. **Desvio local demais** — `_blocking_ahead()` girava o movimento ~70%
+   perpendicular a cada toque na frente, fazendo a unidade fazer uma tira-larga
+   de 30 px para fora do próprio waypoint. Corrigido com `DEFLECT_AFTER = 0,25 s`:
+   só desvia quem **já está sem progresso** (`stuck_timer`).
+
+**Resultado (A/B, 4 traços por condição, mesmo cenário):**
+
+| Métrica | antes | depois | Δ |
+|---|---:|---:|---:|
+| episódios de órbita | 13,2 | 4,5 | **−66%** |
+| segundos em órbita | 6,96 | 2,40 | **−65%** |
+| `path_index` congelado | 48,8 | 38,8 | −20% |
+
+Smoke `25/25` · simulação de 300 s sem erros e sem fogo amigo · import 0 erros.
 
 ---
 
