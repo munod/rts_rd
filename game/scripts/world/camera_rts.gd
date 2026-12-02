@@ -17,6 +17,9 @@ const ZOOM_STEP := 1.15
 var edge_enabled := true
 var world_bounds := Rect2()
 var target_zoom := Vector2.ONE
+## Faixa da tela ocupada pela HUD (sidebar à direita + painel inferior).
+## Vem de Hud.hud_size(); com ZERO a câmera se comporta como antes.
+var hud_size := Vector2.ZERO
 
 var _dragging := false
 var _drag_last := Vector2.ZERO
@@ -44,10 +47,17 @@ func set_bounds(rect: Rect2) -> void:
 func clamp_to_world() -> void:
 	if world_bounds.size == Vector2.ZERO:
 		return
-	var view := get_viewport_rect().size / maxf(zoom.x, 0.05)
-	var half := view * 0.5
-	var min_pos := world_bounds.position + half
-	var max_pos := world_bounds.end - half
+	var z := maxf(zoom.x, 0.05)
+	var vp := get_viewport_rect().size
+	# Distância do CENTRO da visão até cada borda da ÁREA JOGÁVEL.
+	# A visão é a tela inteira, mas a sidebar cobre a direita e o painel
+	# inferior cobre o embaixo. Sem descontar, o canto do mundo parava
+	# embaixo da HUD — invisível e sem clique — porque o clamp alinhava a
+	# borda do mundo com a borda da TELA.
+	var half_l := vp * 0.5 / z
+	var half_r := (vp * 0.5 - hud_size) / z
+	var min_pos := world_bounds.position + half_l
+	var max_pos := world_bounds.end - half_r
 	var center := world_bounds.position + world_bounds.size * 0.5
 	if max_pos.x <= min_pos.x:
 		min_pos.x = center.x
@@ -59,22 +69,47 @@ func clamp_to_world() -> void:
 	position.y = clampf(position.y, min_pos.y, max_pos.y)
 
 
+## Retângulo da tela que não está coberto pela HUD (origem em 0,0).
+func play_size() -> Vector2:
+	var vp := get_viewport_rect().size
+	return Vector2(maxf(vp.x - hud_size.x, 1.0), maxf(vp.y - hud_size.y, 1.0))
+
+
+## Direção de rolagem pela borda, já limitada à área jogável.
+## Função pura (sem estado) para poder ser testada.
+##
+## Por que não usar a borda da TELA: a borda direita é sempre a sidebar e a
+## borda de baixo é sempre o painel inferior — ambos `MOUSE_FILTER_STOP`, e
+## `_over_hud()` devolvia `true` em cima deles, então a rolagem para direita
+## e para baixo simplesmente nunca acontecia (só esquerda e cima funcionavam).
+func edge_scroll_dir(mouse: Vector2) -> Vector2:
+	var play := play_size()
+	if mouse.x < 0.0 or mouse.y < 0.0 or mouse.x > play.x or mouse.y > play.y:
+		return Vector2.ZERO
+	var dir := Vector2.ZERO
+	if mouse.x <= EDGE_MARGIN:
+		dir.x = -1.0
+	elif mouse.x >= play.x - EDGE_MARGIN:
+		dir.x = 1.0
+	if mouse.y <= EDGE_MARGIN:
+		dir.y = -1.0
+	elif mouse.y >= play.y - EDGE_MARGIN:
+		dir.y = 1.0
+	return dir
+
+
 func _process(delta: float) -> void:
 	var vp := get_viewport_rect().size
 	var mouse := get_viewport().get_mouse_position()
 	var dir := Vector2.ZERO
 
-	# borda da tela só rola quando o mouse NÃO está sobre um painel da HUD
+	# borda da área jogável só rola quando o mouse NÃO está sobre um painel
+	# da HUD. `edge_scroll_dir` já devolve ZERO fora da área jogável, então
+	# rolar para direita/baixo voltou a funcionar (a borda da TELA estava
+	# sempre sob a sidebar/painel inferior).
 	if edge_enabled and not _dragging and _mouse_in_viewport(mouse, vp):
 		if not _over_hud():
-			if mouse.x <= EDGE_MARGIN:
-				dir.x -= 1.0
-			elif mouse.x >= vp.x - EDGE_MARGIN:
-				dir.x += 1.0
-			if mouse.y <= EDGE_MARGIN:
-				dir.y -= 1.0
-			elif mouse.y >= vp.y - EDGE_MARGIN:
-				dir.y += 1.0
+			dir += edge_scroll_dir(mouse)
 
 	if Input.is_physical_key_pressed(KEY_LEFT):
 		dir.x -= 1.0

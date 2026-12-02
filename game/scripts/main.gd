@@ -50,6 +50,9 @@ func _ready() -> void:
 	hud.input_ctl = input_ctl
 	add_child(hud)
 	input_ctl.hud = hud
+	# a câmera precisa saber quanto da tela a HUD cobre para tratar o resto
+	# como área jogável (senão o canto do mapa vai embaixo da sidebar)
+	camera.hud_size = Hud.hud_size()
 
 	_spawn_bases()
 	camera.focus_on(Vector2(17, 78) * Grid.CELL)

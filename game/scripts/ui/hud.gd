@@ -7,6 +7,15 @@ class_name Hud
 ## (ex.: "Caminhão Coletor" ≈ 115px + scrollbar), então a sidebar precisa
 ## de folga: medida = 2*(botão+scrollbar) + power + separações + margens.
 const SIDEBAR_W := 292.0
+## Altura do painel inferior (a mesma faixa de largura já descontada em
+## SIDEBAR_W). A câmera precisa desses dois valores para saber qual parte
+## da tela é área jogável — ver RTSCamera.hud_size.
+const BOTTOM_H := 92.0
+## Fundo dos painéis da HUD. `Panel.new()` sem stylebox herda o padrão do
+## tema, que veio translúcido: dava para ver terreno e rochas atravessando a
+## sidebar e a barra inferior (medi terreno (57,94,50) -> (34,59,29) = 0,6x,
+## degrau exato em y = altura - BOTTOM_H). Opaco e sem depender do tema.
+const PANEL_BG := Color("#101116")
 const POWER_W := 14.0
 const MINIMAP_H := 130.0
 const BTN_FONT := 12
@@ -72,6 +81,7 @@ func _build_ui() -> void:
 	side.offset_top = 0.0
 	side.offset_bottom = 0.0
 	side.clip_contents = true
+	side.add_theme_stylebox_override("panel", _flat(PANEL_BG))
 
 	side_box = VBoxContainer.new()
 	side_box.add_theme_constant_override("separation", 4)
@@ -163,8 +173,9 @@ func _build_ui() -> void:
 	bottom.anchor_bottom = 1.0
 	bottom.offset_left = 0.0
 	bottom.offset_right = -SIDEBAR_W
-	bottom.offset_top = -92.0
+	bottom.offset_top = -BOTTOM_H
 	bottom.offset_bottom = 0.0
+	bottom.add_theme_stylebox_override("panel", _flat(PANEL_BG))
 
 	sel_box = VBoxContainer.new()
 	bottom.add_child(sel_box)
@@ -491,6 +502,12 @@ func _add_multi_bars(parent: Control, sel: Array) -> void:
 	parent.add_child(bar)
 
 
+## Tamanho da faixa ocupada pela HUD (sidebar à direita + painel inferior).
+## A câmera subtrai isso da viewport para tratar como área jogável.
+static func hud_size() -> Vector2:
+	return Vector2(SIDEBAR_W, BOTTOM_H)
+
+
 func _flat(c: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = c
@@ -671,11 +688,17 @@ class Minimap extends Control:
 			var cell = u.position / Grid.CELL
 			var col3 := Color("#4D90FE") if u.owner_id == 0 else Color("#EF5350")
 			draw_rect(Rect2(off + cell * s, Vector2.ONE * maxf(s * 2.0, 1.5)), col3, true)
-		# retângulo da câmera
+		# retângulo da câmera — só a área jogável (a sidebar e a barra
+		# inferior cobrem o resto da tela, então desenhar o viewport inteiro
+		# mentia sobre o que dá para ver). O canto superior esquerdo é
+		# posição - metade da visão, não a posição.
 		if camera != null:
-			var vp = get_viewport_rect().size / camera.zoom
-			var tl = camera.position / Grid.CELL
-			draw_rect(Rect2(off + tl * s, vp / Grid.CELL * s), Color(1, 1, 1, 0.8), false, 1.0)
+			var vp_full: Vector2 = get_viewport_rect().size
+			var play: Vector2 = camera.play_size()
+			var tl_world: Vector2 = camera.position - vp_full * 0.5 / camera.zoom
+			var tl_cell: Vector2 = tl_world / Grid.CELL
+			draw_rect(Rect2(off + tl_cell * s, play / Grid.CELL * s),
+					Color(1, 1, 1, 0.8), false, 1.0)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.8), false, 1.0)
 
 	func _gui_input(event: InputEvent) -> void:

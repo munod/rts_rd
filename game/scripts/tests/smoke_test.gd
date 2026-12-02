@@ -16,6 +16,7 @@ var _move_target := Vector2.ZERO
 
 var _steps: Array[String] = [
 	"s0_transformada", "s0a_fog", "s0b_cam_begin", "s0c_cam_pan",
+	"s0d_hud_area",
 	"s1_select", "s1b_groups", "s2_move", "s2b_progress",
 	"s3_build", "s4_wait_build", "s5_place", "s6_sell",
 	"s12_spacing", "s13_evac", "s14_unstuck", "s14b_unstuck_check",
@@ -128,6 +129,70 @@ func s0c_cam_pan() -> bool:
 		_check("camera_pan_setas", true, "dx=%.0f" % dx)
 		return true
 	return false
+
+
+# --- 0d: a HUD não é transparente e a área jogável desconta a HUD --------------
+func s0d_hud_area() -> bool:
+	# (1) painéis opacos — `Panel.new()` sem stylebox herda o padrão do tema,
+	#     que veio translúcido: dava para ver terreno atravessando a sidebar.
+	_check("sidebar_opaca", _painel_opaco(main.hud.side),
+		_painel_alpha(main.hud.side))
+	_check("barra_opaca", _painel_opaco(main.hud.bottom),
+		_painel_alpha(main.hud.bottom))
+
+	var cam = main.camera
+	var saved: Vector2 = cam.position
+	var vp: Vector2 = cam.get_viewport_rect().size
+	var play: Vector2 = cam.play_size()
+	var bounds: Rect2 = cam.world_bounds
+
+	# (2) o canto do mundo precisa caber DENTRO da área jogável depois do
+	#     clamp. Antes o clamp alinhava a borda do mundo com a borda da
+	#     TELA, então o canto parava embaixo da sidebar — invisível e sem
+	#     clique (o bug relatado pelo jogador).
+	cam.position = bounds.end + Vector2(100000.0, 100000.0)
+	cam.clamp_to_world()
+	var canto_tela: Vector2 = (bounds.end - cam.position) * cam.zoom + vp * 0.5
+	_check("canto_do_mapa_visivel",
+		canto_tela.x <= play.x + 1.0 and canto_tela.y <= play.y + 1.0,
+		"canto_tela=(%.0f,%.0f) jogavel=(%.0f,%.0f)" % [
+			canto_tela.x, canto_tela.y, play.x, play.y])
+	cam.position = saved
+	cam.clamp_to_world()
+
+	# (3) rolagem por borda nas4 direções da ÁREA JOGÁVEL. Antes usava a
+	#     borda da TELA, que está sempre sob a sidebar/painel inferior, e
+	#     `_over_hud()` bloqueava: só esquerda e cima funcionavam.
+	var meio := Vector2(play.x * 0.5, play.y * 0.5)
+	_check("edge_scroll_esquerda", cam.edge_scroll_dir(Vector2(5.0, meio.y)).x < 0.0,
+		str(cam.edge_scroll_dir(Vector2(5.0, meio.y))))
+	_check("edge_scroll_direita",
+		cam.edge_scroll_dir(Vector2(play.x - 5.0, meio.y)).x > 0.0,
+		str(cam.edge_scroll_dir(Vector2(play.x - 5.0, meio.y))))
+	_check("edge_scroll_cima", cam.edge_scroll_dir(Vector2(meio.x, 5.0)).y < 0.0,
+		str(cam.edge_scroll_dir(Vector2(meio.x, 5.0))))
+	_check("edge_scroll_baixo",
+		cam.edge_scroll_dir(Vector2(meio.x, play.y - 5.0)).y > 0.0,
+		str(cam.edge_scroll_dir(Vector2(meio.x, play.y - 5.0))))
+	_check("edge_scroll_fora_da_jogavel",
+		cam.edge_scroll_dir(Vector2(play.x + 40.0, meio.y)) == Vector2.ZERO,
+		str(cam.edge_scroll_dir(Vector2(play.x + 40.0, meio.y))))
+	return true
+
+
+func _painel_opaco(p) -> bool:
+	var sb = p.get_theme_stylebox("panel")
+	if not (sb is StyleBoxFlat):
+		return false
+	return (sb as StyleBoxFlat).bg_color.a >= 0.99
+
+
+func _painel_alpha(p) -> String:
+	var sb = p.get_theme_stylebox("panel")
+	if sb is StyleBoxFlat:
+		var c: Color = (sb as StyleBoxFlat).bg_color
+		return "alpha=%.2f cor=%s" % [c.a, c.to_html()]
+	return "stylebox=" + sb.get_class()
 
 
 # --- 1: seleção por banda -----------------------------------------------------
