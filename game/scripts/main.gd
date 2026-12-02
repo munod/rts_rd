@@ -68,6 +68,12 @@ func _ready() -> void:
 		repro.game = game
 		add_child(repro)
 
+	if OS.get_environment("RTS_REPRO_COMBAT") == "1":
+		var repro_c: Node = ReproCombat.new()
+		repro_c.main = self
+		repro_c.game = game
+		add_child(repro_c)
+
 
 func _spawn_bases() -> void:
 	_spawn_base(0, Vector2i(15, 76))

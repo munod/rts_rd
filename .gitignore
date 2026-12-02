@@ -14,3 +14,10 @@ export_presets.cfg
 .DS_Store
 Thumbs.db
 *.swp
+
+# --- Diagnóstico (gerado por RTS_PATHLOG / RTS_REPRO_COMBAT) ---
+# Regenerável com um comando; os números ficam documentados em README/task_plan.
+game/logs/
+game/recordings/
+tools/__pycache__/
+*.pyc
