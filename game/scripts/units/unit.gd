@@ -10,6 +10,9 @@ const SEPARATION_RADIUS := 11.0
 ## Distância mínima do centro do waypoint para considerar "chegou"
 ## (meia célula). Antes dependia de `delta` e virava 1px a 60 fps.
 const ARRIVAL_PX := 6.0
+## Tempo (s) sem progresso antes de começar a desviar de um vizinho à frente.
+## Desviar antes disso girava o movimento a cada toque e gerava tira-larga.
+const DEFLECT_AFTER := 0.25
 
 var def: UnitDef
 var owner_id := 0
@@ -256,14 +259,27 @@ func _move_tick(delta: float) -> void:
 	# seja, a unidade tinha que encostar a 1px do centro do waypoint — e a
 	# separação empurrava para longe, então ela nunca chegava, o índice ficava
 	# preso e a unidade orbitava (traço do RTS_REPRO: path=1/9 por13 frames).
-	if dist <= maxf(step, ARRIVAL_PX):
+	var tol := maxf(step, ARRIVAL_PX)
+	# Segunda armadilha: outra unidade SENTADA em cima do waypoint. A
+	# separação mantém as duas a radius+radius (14 px para infantaria), muito
+	# acima dos 6 px de chegada — é geometricamente impossível satisfazer
+	# `dist <= ARRIVAL_PX` enquanto o vizinho está lá. O `_blocking_ahead` então
+	# gira o movimento 90° todo frame e a unidade contorna o vizinho em
+	# círculo (RTS_REPRO_COMBAT: 15 episódios de órbita em 28 s, o pior com
+	# -488° de giro e 3,5 s de duração).
+	if dist > tol:
+		tol = _tolerancia_com_ocupante(goal, tol)
+	if dist <= tol:
 		if not _can_stand(goal):
 			# célula do caminho ficou bloqueada (prédio novo) → recalcula
 			PathLog.event("GOAL_BLOCK", self,
 				"goal=(%d,%d) idx=%d/%d" % [int(goal.x), int(goal.y), path_index, path.size()], 0.8)
 			_repath_or_stop()
 			return
-		position = goal
+		# Ancora no centro do waypoint SÓ na chegada limpa: com ocupante por
+		# perto, o snap colocaria a unidade em cima dele.
+		if dist <= maxf(step, ARRIVAL_PX):
+			position = goal
 		path_index += 1
 		if path_index >= path.size():
 			_retries = 0
@@ -276,7 +292,16 @@ func _move_tick(delta: float) -> void:
 		# para o lado livre em vez de bater nele. Sem isso duas unidades
 		# brigavam pelo mesmo waypoint e orbitavam uma na outra (o vídeo do
 		# jogador) — a separação empurrava e o caminho puxava de volta.
-		var blocker = _blocking_ahead(to)
+		#
+		# PORÉM: acionar a cada toque lateral gerava tira-larga. Uma unidade
+		# que apenas esbarrava num vizinho recebia um chute ~70% perpendicular,
+		# saía 30 px do próprio waypoint e tinha que voltar (A/B: 0,9 s de
+		# volta, `#814264` (546,1159)→(584,1150)→(569,1128)).
+		# Só desvia quando a unidade JÁ está sem progresso — quem está indo bem
+		# tem a separação empurrando o vizinho para fora do caminho sozinha.
+		var blocker = null
+		if stuck_timer > DEFLECT_AFTER:
+			blocker = _blocking_ahead(to)
 		if blocker != null:
 			var perp := Vector2(-to.y, to.x)
 			if perp.length_squared() < 0.001:
@@ -308,6 +333,22 @@ func _move_tick(delta: float) -> void:
 		_update_facing(to, delta)
 
 	queue_redraw()
+
+
+## Tolerância de chegada considerando outra unidade sobre o waypoint.
+## Devolve `base` quando não há ninguém em cima; caso contrário devolve
+## radius + radius + ARRIVAL_PX, que é a menor distância que a separação
+## permite atingir — sem isso o índice nunca avança e a unidade orbita.
+func _tolerancia_com_ocupante(goal: Vector2, base: float) -> float:
+	if world == null:
+		return base
+	# neighbor_units(pos, r) devolve quem está a <= r + raio_do_outro.
+	for other in world.neighbor_units(goal, ARRIVAL_PX):
+		if other == self or not is_instance_valid(other) or not other.alive():
+			continue
+		if other.position.distance_to(goal) <= ARRIVAL_PX:
+			return maxf(base, radius() + other.radius() + ARRIVAL_PX)
+	return base
 
 
 ## Mede o progresso DEPOIS da separação. Antes media-se dentro de _move_tick,
