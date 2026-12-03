@@ -9,7 +9,6 @@ const H := 96
 var grid := Grid.new()
 var units: Array = []
 var buildings: Array = []
-var effects: Array = []
 
 var terrain_sprite: Sprite2D = Sprite2D.new()
 var ore_layer := OreLayer.new()
@@ -59,6 +58,9 @@ const MAT_VARIANTS := [4, 4, 1, 4]
 
 var _tile_cache: Dictionary = {}
 
+## Camada de efeitos (z=12): acima das unidades, abaixo da névoa.
+var fx: FxLayer
+
 
 func _ready() -> void:
 	rng.seed = 20261130
@@ -76,6 +78,9 @@ func _ready() -> void:
 	add_child(ghost)
 	ghost.world = self
 	ghost.z_index = 30
+	fx = FxLayer.new()
+	add_child(fx)
+	fx.z_index = 12
 	z_index = 0
 
 
@@ -691,14 +696,18 @@ func perform_attack(attacker, target, weapon: String, damage: float, splash: flo
 	elif weapon == "flame":
 		col = Color("#FF7043")
 
-	spawn_fx("tracer", attacker.position, 0.12)
-	if effects.size() > 0:
-		effects[effects.size() - 1]["a"] = attacker.position
-		effects[effects.size() - 1]["b"] = target.position
-		effects[effects.size() - 1]["color"] = col
+	# traçante hitscan + clarão na boca do canão + flash no alvo — tudo na
+	# FxLayer (z=12), acima dos sprites (antes desenhava em z=0, debaixo)
+	if fx != null:
+		fx.spawn_tracer(attacker.position, target.position, col)
+		var dir: Vector2 = target.position - attacker.position
+		if dir.length_squared() > 1.0:
+			dir = dir.normalized()
+			fx.spawn_muzzle(attacker.position + dir * (radius_of(attacker) + 4.0),
+				dir, col)
+		fx.spawn_hit(target.position)
 
 	target.take_damage(damage, weapon, attacker)
-	spawn_fx("impact", target.position, 0.25)
 
 	if splash > 0.0:
 		var r := splash * Grid.CELL
@@ -773,17 +782,8 @@ func check_victory() -> void:
 
 
 func _update_effects(delta: float) -> void:
-	var changed := false
-	for fx in effects:
-		fx["t"] += delta
-		if fx["t"] >= fx["life"]:
-			effects.erase(fx)
-			changed = true
-			continue
-		if fx["kind"] == "boom":
-			continue
-	if changed or not effects.is_empty():
-		queue_redraw()
+	if fx != null:
+		fx.tick(delta)
 
 
 func on_unit_died(unit) -> void:
@@ -808,34 +808,8 @@ func on_building_died(building, sold: bool) -> void:
 
 
 func spawn_fx(kind: String, pos: Vector2, life: float) -> void:
-	effects.append({"kind": kind, "pos": pos, "t": 0.0, "life": life, "seed": rng.randf()})
-	queue_redraw()
-
-
-func _draw() -> void:
-	for fx in effects:
-		var p: Vector2 = fx["pos"]
-		var t: float = fx["t"] / fx["life"]
-		match fx["kind"]:
-			"tracer":
-				var a: Vector2 = fx["a"]
-				var b: Vector2 = fx["b"]
-				var col: Color = fx["color"]
-				var c2 := Color(col.r, col.g, col.b, (1.0 - t) * 0.9)
-				draw_line(a, b, c2, 2.0, true)
-			"impact":
-				var r := 6.0 + t * 10.0
-				draw_arc(p, r, 0, TAU, 12, Color(1, 0.75, 0.3, 1.0 - t), 2.0, true)
-			"boom":
-				var r := 4.0 + t * 22.0
-				draw_circle(p, r * (1.0 - t * 0.5), Color(1, 0.55, 0.1, (1.0 - t) * 0.85))
-				draw_circle(p, r * 0.5, Color(1, 0.9, 0.4, (1.0 - t) * 0.9))
-			"crater":
-				var r := 14.0 + t * 30.0
-				draw_circle(p, r, Color(0.2, 0.18, 0.16, (1.0 - t) * 0.6))
-			"spark":
-				var rr := 3.0 + t * 16.0
-				draw_arc(p, rr, 0, TAU, 8, Color(0.6, 0.85, 1.0, 1.0 - t), 1.5, true)
+	if fx != null:
+		fx.spawn(kind, pos, life)
 
 
 # --- placeholder removido (implementado logo abaixo) ------------------------

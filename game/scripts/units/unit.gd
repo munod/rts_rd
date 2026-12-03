@@ -463,10 +463,22 @@ func _on_path_exhausted() -> void:
 		S.MOVE:
 			_repath_or_stop()
 		S.ATTACK_MOVE:
+			# o caminho pode ter sido substituído por uma PERSEGUIÇÃO (alvo
+			# adquirido no caminho): se estamos longe do destino original,
+			# retoma a ordem em vez de virar IDLE no meio do mapa
+			if move_target != Vector2.ZERO \
+					and position.distance_to(move_target) > ARRIVAL_PX * 4.0:
+				set_path_to(move_target)
+				if not path.is_empty():
+					return
 			# chegou ao destino: vira guarda
 			state = S.IDLE
 		S.ATTACK:
-			if attack_target != null and is_instance_valid(attack_target):
+			# recalcula SÓ se o alvo saiu de alcance — senão para e atira
+			# (antes recalculava sempre: o "para em alcance" durava 1 frame e a
+			# unidade voltava a andar até encostar no alvo)
+			if attack_target != null and is_instance_valid(attack_target) \
+					and not _in_reach():
 				set_path_to(attack_target.position)
 
 
@@ -580,9 +592,16 @@ func _combat_tick(delta: float) -> void:
 	var reach := def.attack_range * Grid.CELL + radius() + _target_radius()
 
 	if dist > reach:
-		# persegue
-		if path.is_empty() or path_index >= path.size() or randf() < 0.02:
-			set_path_to(attack_target.position)
+		# persegue — mas NÃO a ordem simples (MOVE): quem recebeu ordem de
+		# movimento segue o destino atirando só de passagem (decisão do jogador)
+		if state != S.MOVE:
+			if path.is_empty() or path_index >= path.size() or randf() < 0.02:
+				# preserva o destino da ordem: set_path_to() sobrescreve
+				# move_target em falha, e a perseguição usaria a posição do
+				# alvo como novo destino (quebrando a retomada do attack-move)
+				var keep := move_target
+				set_path_to(attack_target.position)
+				move_target = keep
 		return
 
 	# em alcance: para de andar e atira. Só o ATTACK_MOVE para — a ordem
@@ -594,6 +613,13 @@ func _combat_tick(delta: float) -> void:
 		path = PackedVector2Array()
 		state = S.ATTACK
 		_resume_atkmove = true
+	elif state == S.ATTACK or state == S.IDLE:
+		# perseguia até aqui (caminho aponta para o centro do alvo): limpa,
+		# senão continua andando até encostar — o alcance da arma é 78 px,
+		# mas a mediana medida era 47 px (colada no alvo)
+		if not path.is_empty():
+			path = PackedVector2Array()
+			path_index = 0
 
 	if attack_target != null and is_instance_valid(attack_target):
 		_update_facing(attack_target.position - position, delta)
@@ -907,6 +933,14 @@ func _draw() -> void:
 	# seleção
 	if selected:
 		draw_arc(Vector2.ZERO, vis_r + 3.0, 0, TAU, 20, sel_color(), 1.5, true)
+		# alcance da arma: borda do círculo = distância em que a BORDA do
+		# inimigo fica a attack_range da minha borda (fuzileiro: 64+7=71px,
+		# centróide do alvo a 78px = reach exato vs outro fuzileiro)
+		if def.can_attack:
+			var rr := def.attack_range * Grid.CELL + radius()
+			var ac := sel_color()
+			ac.a = 0.35
+			draw_arc(Vector2.ZERO, rr, 0, TAU, 40, ac, 1.0, true)
 
 	# barra de vida
 	if hp < def.max_hp or selected:

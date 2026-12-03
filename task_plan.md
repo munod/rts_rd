@@ -105,6 +105,8 @@ Status: **in_progress**
 | Repro de combate | `RTS_REPRO_COMBAT=1 godot --headless --path game` | ✅ grava `game/recordings/trace_combat.txt` |
 | Medição de órbita | `python3 tools/compara_orbita.py pre_*.txt -- post_*.txt` | ✅ −37% episódios (pós fix attack-move) |
 | Menu (captura) | `RTS_MENU_SHOT=/tmp/x.png RTS_MENU_PAGE=diff godot --path game` | ✅ 2 páginas renderizam |
+| Alcance em combate (A/B) | `python3 tools/compara_orbita.py pre_*.txt -- post_*.txt` + mediana da distância em `ATK` | ✅ 51 → 83 px; órbitas −57% |
+| Efeitos visuais | vídeo `--write-movie` + extração de frames (ffmpeg) | ✅ flash, traçante e círculo visíveis |
 
 Cobertura do smoke: transformada tela⇄mundo, marquee, ordem de movimento,
 aproximação ao destino, fila de construção, modo de posicionamento, colocação
@@ -193,3 +195,5 @@ formação dinâmica ancorada em líder, veterania.
 | Reserva do plano (2000) bloqueava coletor (900) para sempre → IA com 1 coletor | 1 | `_spend_ok(forced_reserve=500)` para coletor |
 | Plano "agressivo" do Difícil pedia 2ª refinaria ANTES da Fábrica → janela de economia sem coletor destravado → **hard mais fraco que normal** (renda 7488 < 10000) | 1 | Fábrica 1ª, refinaria 2ª no plano; validado: hard 2670/min, 1º tanque 249 s |
 | Menu centralizava no canto (só `anchors_preset` no .tscn sem valores) | 1 | `anchor_right/bottom = 1.0` + `set_anchors_and_offsets_preset` |
+| `:=` com `target.position - attacker.position` (parâmetros sem tipo → Variant) | 1 | `var dir: Vector2 = ...` com tipo explícito |
+| Smoke travado ~11 min após refatorar efeitos | 1 | era o erro de parse acima: `main.gd` não compilava → jogo sem HUD/teste |

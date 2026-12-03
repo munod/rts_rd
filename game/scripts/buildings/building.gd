@@ -328,6 +328,12 @@ func _draw() -> void:
 		draw_rect(r, Color(0, 0, 0, 0.8), false, 1.5)
 		var sel := Color("#5FE8FF") if owner_id == 0 else Color("#FFC24D")
 		draw_rect(Rect2(r.position, Vector2(r.size.x, 2.0)), sel, true)
+		# alcance da torre (só defesas têm attack_range > 0)
+		if def.attack_range > 0.0:
+			var rr := def.attack_range * Grid.CELL + radius()
+			var ac := Color("#5FE8FF") if owner_id == 0 else Color("#FFC24D")
+			ac.a = 0.35
+			draw_arc(Vector2.ZERO, rr, 0, TAU, 40, ac, 1.0, true)
 
 	if hp < def.max_hp or is_selected:
 		var w := rect.size.x

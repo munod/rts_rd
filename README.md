@@ -208,6 +208,47 @@ era a retaliação em `take_damage`.
 
 Smoke `33/33` · simulação de 300 s sem erros.
 
+### Alcance das armas e efeitos de tiro — resolvido (A/B + visual)
+
+> **Relato:** "Está faltando o alcance de cada tipo de unidade. Parece que
+> todos chegam perto para atirar" + pedido de efeito mostrando o tiro.
+
+**Causa do alcance** (`game/scripts/units/unit.gd`): a distância medida em
+`ATK` tinha **mediana de 51 px** (mín. 5 px = colado), mas o fuzileiro deveria
+parar a **78 px**. Duas falhas:
+
+1. `_on_path_exhausted` (estado `ATTACK`) **sempre** recalculava o caminho até
+   o centro do alvo — o "para em alcance" durava 1 frame e a unidade voltava
+   a andar até encostar;
+2. `_combat_tick` em alcance só limpava o caminho para `ATTACK_MOVE` — quem
+   perseguia em `ATTACK`/`IDLE` continuava até o corpo-a-corpo.
+
+**Correções:** recalcula só se o alvo saiu de alcance (`_in_reach()`);
+limpa o caminho em `ATTACK`/`IDLE` em alcance; ordem simples (`MOVE`) não
+persegue mais (só atira de passagem — decisão mantida); a perseguição preserva
+`move_target`; `ATTACK_MOVE` sem alvo retoma o destino em vez de virar `IDLE`.
+
+**Indicador:** círculo de alcance desenhado na unidade/prédio selecionado
+(raio `attack_range×16 + raio`, alpha 0,35).
+
+**Efeitos:** nova `FxLayer` (z=12 — acima das unidades, abaixo da névoa; antes
+os efeitos desenhavam em z=0, **debaixo dos sprites**): muzzle flash na boca
+do canão a cada disparo, flash branco no alvo atingido, traçante com núcleo
+branco (3 px, 0,16 s).
+
+**Resultado (A/B, 4 traços por condição):**
+
+| Métrica | antes | depois | Δ |
+|---|---:|---:|---|
+| mediana da distância em `ATK` | 51 px | **83 px** | pico em 64–80 px = alcance do fuzileiro |
+| mínima (colado no alvo) | 5 px | **18 px** | nunca mais encosta |
+| p10 | 21 px | 69 px | |
+| episódios de órbita | 4,5 | **2,2** | **−51%** |
+| segundos em órbita | 2,20 | **0,95** | **−57%** |
+
+Smoke `33/33` · simulação de 300 s sem erros · conferência visual por frames
+extraídos do vídeo de combate (flash, traçante e círculo de alcance visíveis).
+
 ---
 
 ## GDD

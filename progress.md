@@ -212,6 +212,58 @@ episódios de órbita 7,2 → 4,5 (**−37%**).
 - **M8**: explosões/efeitos, sons e trilha (nada de `AudioStream` ainda).
 - **M9**: tuning fino com as métricas + validação jogável das dificuldades.
 
+## Sessão 5 — 2026-12-03 (alcance das armas e efeitos de tiro)
+
+> Relato do playtest: "Está faltando o alcance de cada tipo de unidade.
+> Parece que todos chegam perto para atirar. Tbm acho que devemos colocar
+> algum efeito que mostre a unidade atirando/atacando."
+
+### 🔍 Diagnóstico
+- **Alcance**: medido nos traços do `RTS_REPRO_COMBAT`, a distância em `ATK`
+  tinha **mediana 51 px, mín. 5 px** — fuzileiro deveria parar a **78 px**
+  (`4×16+7+7`). Duas causas em `unit.gd`: `_on_path_exhausted` recalculava o
+  caminho até o centro do alvo **sempre** (o "para em alcance" durava 1 frame);
+  e `_combat_tick` só limpava o caminho para `ATTACK_MOVE` (quem perseguia em
+  `ATTACK`/`IDLE` ia até o corpo-a-corpo). A ordem simples `MOVE` ainda tinha
+  2%/frame de chance de desviar para perseguir.
+- **Efeitos**: traçante e impacto **já existiam**, mas eram desenhados no
+  `_draw` do world (**z=0, debaixo dos sprites z=10**) — o impacto some sob o
+  alvo. Não havia muzzle flash. O GDD 05 §4.2 prevê traçante + RPG com travel
+  time (este último continua pendente).
+
+### 🔧 Correções
+- `unit.gd`: `_on_path_exhausted(ATTACK)` só recaminha se o alvo saiu de
+  alcance (`_in_reach()`); `_combat_tick` limpa caminho em `ATTACK`/`IDLE` em
+  alcance; `MOVE` não persegue; perseguição preserva `move_target`;
+  `ATTACK_MOVE` sem alvo retoma o destino (senão virava `IDLE` no meio).
+- **Círculo de alcance** na seleção (unidade e prédio de defesa): raio
+  `attack_range×16 + raio`, alpha 0,35.
+- **Nova `FxLayer`** (`scripts/world/fx_layer.gd`, **z=12** — acima das
+  unidades, abaixo da névoa): muzzle flash (burst na boca do canão, 0,07 s),
+  hit flash (clarão branco no alvo, 0,1 s), traçante com núcleo branco
+  (3 px, 0,16 s), e o resto dos efeitos (boom/crater/impact) movidos para lá.
+
+### 📊 Resultado (A/B, 4 traços por condição)
+| Métrica | antes | depois |
+|---|---:|---:|
+| mediana da distância em `ATK` | 51 px | **83 px** (pico 64–80 = alcance) |
+| mínima (colado) | 5 px | **18 px** |
+| episódios de órbita | 4,5 | **2,2** (−51%) |
+| segundos em órbita | 2,20 | **0,95** (−57%) |
+
+### 🧪 Verificação
+| Teste | Resultado |
+|---|---|
+| import + parse | 0 erros (1 erro corrigido: `:=` com Variant em `perform_attack`) |
+| `RTS_SMOKE=1` | **33/33 PASS** |
+| sim 300 s (`RTS_DEBUG`) | 0 erros; IA 2124/min, 1º veículo 299 s |
+| vídeo `--write-movie` + ffmpeg | frames conferidos: muzzle flash, traçante, hit flash e círculo de alcance **visíveis** |
+
+### ⏳ Pendente
+- **M8**: sons e trilha (sem `AudioStream`); explosões/efeitos maiores.
+- **RPG com travel time** (GDD 05 §4.2) — hoje todos os tiros são hitscan.
+- **M9**: tuning fino + validação jogável das dificuldades.
+
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono.official (**`godot` está no PATH**:
   `~/.local/bin/godot`; o snap `snap run godot-4` também funciona — mesma versão)
