@@ -563,8 +563,21 @@ func _build_game_over() -> void:
 	var restart := Button.new()
 	restart.text = "Reiniciar"
 	restart.custom_minimum_size = Vector2(220, 44)
-	restart.pressed.connect(func(): get_tree().reload_current_scene())
+	restart.pressed.connect(func():
+		GameState.reset_match()
+		get_tree().reload_current_scene())
 	box.add_child(restart)
+
+	var to_menu := Button.new()
+	to_menu.text = "Menu principal"
+	to_menu.custom_minimum_size = Vector2(220, 44)
+	to_menu.pressed.connect(_go_to_menu)
+	box.add_child(to_menu)
+
+
+func _go_to_menu() -> void:
+	GameState.leave_match()
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
 
 func _on_game_over(winner: int) -> void:

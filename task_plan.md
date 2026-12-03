@@ -5,9 +5,9 @@ Criar um GDD completo (PT-BR) sobre Red Alert e desenvolver um vertical slice
 jogável de RTS 1v1 vs IA em Godot 4.7, estilo Red Alert, com pixel art top-down.
 
 ## Decisions (fixadas com o usuário)
-- Engine: **Godot 4.7.2 stable (mono)** — binário no snap: `snap run godot-4`
-  (o `~/.local/bin/godot` citado em versões anteriores deste plano **não existe
-  mais**; `godot` também não está no `PATH`)
+- Engine: **Godot 4.7.2 stable (mono)** — binário no PATH: `godot`
+  (`~/.local/bin/godot`); o snap `snap run godot-4` é alternativa válida
+  (mesma versão) — verificado na sessão 4
 - Escopo MVP: **vertical slice 1v1 vs IA**
 - Arte: **pixel art top-down** (gerada via SpriteCook)
 - GDD: **Português, Markdown**, em `docs/`
@@ -80,19 +80,31 @@ Status: **complete**
 - [ ] Explosões/efeitos animados, sons e trilha
 Status: **in_progress**
 
-### M9 — Balanceamento ⏳
-- [ ] Tuning de custos/tempo com métricas (income/min, tempo até 1º tanque)
-- [ ] Ajustar IA para dificuldades Fácil/Normal/Difícil
-Status: **pending**
+### M9 — Balanceamento 🟡 (sessão 4 — dificuldades e métricas prontas)
+- [x] Métricas de partida: `[METRICS]` no fim (`RTS_DEBUG=1`) — renda/min por
+      jogador, tempo até o 1º veículo, duração (GameState.print_metrics)
+- [x] **3 dificuldades** (GDD 07 §7): renda ×0,8/1,0/1,15 · HP ×0,9/1,0/1,0 ·
+      1º ataque 10/8/6 min · onda 4/6/9 · reação de defesa 6/3/1 s ·
+      expansão nunca/2ª fase/agressiva · erros intencionais (atraso de ordem)
+- [x] Seletor no **menu principal** (Fácil/Normal/Difícil) + `RTS_DIFFICULTY=`
+      para testes headless (padrão Normal)
+- [x] Bug de economia da IA: reserva do plano (2000) bloqueava o coletor (900)
+      para sempre → `_spend_ok(forced_reserve=500)`; IA agora chega a 3
+      coletores e renda/min 1255 → 1931 (+53%), 1º tanque ~288 s
+- [ ] Tuning fino com as métricas (custos/tempo por dificuldade)
+- [ ] Validação jogável de cada dificuldade (sentir o ritmo)
+Status: **in_progress**
 
 ## Verificação automatizada
 | Teste | Comando | Status |
 |---|---|---|
-| Import/parse | `snap run godot-4 --headless --path game --import` | ✅ 0 erros |
-| Smoke | `RTS_SMOKE=1 snap run godot-4 --headless --path game` | ✅ 25/25 |
-| Simulação 300 s | `RTS_DEBUG=1 snap run godot-4 --headless --path game --quit-after 45000` | ✅ 0 erros, 0 fogo amigo |
-| Repro de combate | `RTS_REPRO_COMBAT=1 snap run godot-4 --headless --path game` | ✅ grava `game/recordings/trace_combat.txt` |
-| Medição de órbita | `python3 tools/compara_orbita.py pre_*.txt -- post_*.txt` | ✅ −66% episódios |
+| Import/parse | `godot --headless --import --path game` | ✅ 0 erros |
+| Smoke | `RTS_SMOKE=1 godot --headless --path game` | ✅ 33/33 |
+| Simulação 300 s | `RTS_DEBUG=1 godot --headless --path game --quit-after 45000` | ✅ 0 erros, 0 fogo amigo, `[METRICS]` emitido |
+| Simulação por dificuldade | `RTS_DIFFICULTY=easy\|normal\|hard …` | ✅ renda/HP/timing conforme GDD |
+| Repro de combate | `RTS_REPRO_COMBAT=1 godot --headless --path game` | ✅ grava `game/recordings/trace_combat.txt` |
+| Medição de órbita | `python3 tools/compara_orbita.py pre_*.txt -- post_*.txt` | ✅ −37% episódios (pós fix attack-move) |
+| Menu (captura) | `RTS_MENU_SHOT=/tmp/x.png RTS_MENU_PAGE=diff godot --path game` | ✅ 2 páginas renderizam |
 
 Cobertura do smoke: transformada tela⇄mundo, marquee, ordem de movimento,
 aproximação ao destino, fila de construção, modo de posicionamento, colocação
@@ -124,13 +136,30 @@ em `ATTACK`** pelo caminho normal; o único caminho vivo é a retaliação em
 `take_damage` (linha 664). Efeito: atravessam o inimigo sem parar e viram
 `IDLE` em pleno combate. Corrigir pode mexer no balanceamento (M9).
 
+### ~~1b. Attack-move atravessando o inimigo~~ ✅ FECHADO (sessão 4, 2026-12-03)
+O achado lateral acima foi corrigido na sessão 4 (junto com o M9, porque a
+correção muda o ritmo do combate):
+
+- ramo morto removido: `ATTACK_MOVE` em alcance → limpa `path` e entra em
+  `ATTACK` (ordem simples `MOVE` continua andando atirando — decisão do jogador);
+- `_resume_atkmove`: alvo morreu/perdido → **retoma** o caminho até
+  `move_target` em vez de virar `IDLE`; flag zerada em toda nova ordem;
+- retaliação em `take_damage` também marca a retomada se veio de `ATTACK_MOVE`.
+
+A/B com 4 traços por condição (`RTS_REPRO_COMBAT`): frames em `ATTACK`
+**0,4% → 33,2%**, transições ATKMOVE→ATK **204 → 4650**, ATKMOVE→IDLE
+**−57%**, episódios de órbita **−37%**. Ver `README.md` → "Attack-move".
+
 ### 2. M8 — áudio e efeitos
 Nenhum som existe ainda (sem `AudioStream` em todo o projeto). Explosões e
 impactos são placeholders.
 
-### 3. M9 — balanceamento + 3 dificuldades
-- métricas de partida (income/min, tempo até 1º tanque, duração)
-- seletor Fácil/Normal/Difícil (parâmetros já mapeados no GDD 07 §7)
+### 3. M9 — tuning fino (dificuldades e métricas ✅ na sessão 4)
+- ✅ métricas de partida (`[METRICS]`: income/min, 1º veículo, duração)
+- ✅ seletor Fácil/Normal/Difícil no menu + `RTS_DIFFICULTY=` (GDD 07 §7)
+- ✅ economia da IA destravada (coletor travado na reserva do plano)
+- [ ] tuning fino de custos/tempo por dificuldade com as métricas
+- [ ] validação jogável (sentir o ritmo de cada dificuldade)
 
 ### 4. Fase 2 (fora do MVP)
 naval, aéreo, campanha/FMV, superarmas, multiplayer, editor de mapas,
@@ -159,3 +188,8 @@ formação dinâmica ancorada em líder, veterania.
 | Prédios podiam encostar → corredor de largura zero | 1 | anel de 1 célula livre obrigatório; build radius 1 → **2** (com gap de 1 as regras se contradiziam) |
 | Construção erguida em cima de unidade parada | 1 | `evacuate_units` desloca para o anel após o spawn |
 | `_fits()` da IA divergia da validação do jogador | 1 | IA passou a chamar `world.can_place()` |
+| Tela preta após pull: `ReproCombat` não declarado (cache desatualizado) | 1 | `godot --headless --import --path game` regenera `.godot/global_script_class_cache.cfg` |
+| Ramo morto `not has_method("is_building")` → attack-move nunca parava | 1 | remover guard + `_resume_atkmove` para retomar a ordem |
+| Reserva do plano (2000) bloqueava coletor (900) para sempre → IA com 1 coletor | 1 | `_spend_ok(forced_reserve=500)` para coletor |
+| Plano "agressivo" do Difícil pedia 2ª refinaria ANTES da Fábrica → janela de economia sem coletor destravado → **hard mais fraco que normal** (renda 7488 < 10000) | 1 | Fábrica 1ª, refinaria 2ª no plano; validado: hard 2670/min, 1º tanque 249 s |
+| Menu centralizava no canto (só `anchors_preset` no .tscn sem valores) | 1 | `anchor_right/bottom = 1.0` + `set_anchors_and_offsets_preset` |

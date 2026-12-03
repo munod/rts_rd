@@ -11,6 +11,9 @@ var ai: AIController
 
 func _ready() -> void:
 	var game = GameState
+	# zera estado de partida anterior (restart/menu): sem isso game_finished
+	# ficava true para sempre e a IA morria depois do "Reiniciar"
+	game.reset_match()
 	game.setup_players(Content.FACTION_ALLIED)
 
 	world = World.new()

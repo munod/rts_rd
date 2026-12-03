@@ -37,7 +37,7 @@ static func create(building_id: String, pid: int, origin: Vector2i, p_world, p_g
 	var b := Building.new()
 	b.def = p_game.building_def(building_id)
 	b.owner_id = pid
-	b.hp = b.def.max_hp
+	b.hp = b.def.max_hp * p_game.hp_mult(pid)
 	b.cell_origin = origin
 	b.world = p_world
 	b.game = p_game

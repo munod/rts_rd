@@ -17,10 +17,14 @@ Requisito: **Godot 4.7.x** (testado na 4.7.2 stable mono).
 godot --path game
 ```
 
-Nesta máquina o binário está no snap e não existe `godot` no `PATH`:
+Abre o **menu principal** → *Jogar* → escolha da dificuldade
+(Fácil/Normal/Difícil) → partida. Nesta máquina o binário também existe no
+snap (`snap run godot-4 --path game`) — ambos funcionam.
+
+Para pular o menu (testes, depuração):
 
 ```bash
-snap run godot-4 --path game
+godot --path game res://scenes/main.tscn    # direto na partida, dificuldade Normal
 ```
 
 É só isso — não há etapa de build nem dependências externas.
@@ -56,7 +60,7 @@ snap run godot-4 --path game
 | **Construção** | fila única, build radius, **gap obrigatório de 1 célula** ao redor de todo prédio, ghost com motivo de recusa |
 | **Combate** | matriz de armaduras (infantaria/leve/peso/paredes), dano em área, repair (0,5 cr/HP) e sell (50%) |
 | **Formação** | slots em espiral com espaçamento por tamanho da unidade, compartilhada entre jogador e IA |
-| **IA** | build order em fases, expansão, ondas com formação, defesa de base e de coletores, 3 dificuldades planejadas |
+| **IA** | build order em fases, expansão, ondas com formação, defesa de base e de coletores, **3 dificuldades implementadas** (renda, HP, timing de ataque, reação, erros intencionais) |
 | **Fog of war** | nunca visto = preto, visto sem unidade = memória, visível = transparente |
 | **Interface** | sidebar estilo C&C, barra de energia, minimapa letterboxed e clicável, painel de seleção |
 
@@ -68,6 +72,7 @@ snap run godot-4 --path game
 docs/                  GDD (9 documentos) + screenshots + logs de diagnóstico
 game/
 ├── project.godot
+├── scenes/menu.tscn   menu principal (título → dificuldade → partida)
 ├── scenes/main.tscn
 ├── assets/
 │   └── sprites/       units/, buildings/, terrain/, icons/ (pixel art)
@@ -78,8 +83,8 @@ game/
     ├── units/         unit (FSM + combate + coleta)
     ├── buildings/     building (construção, produção, defesa)
     ├── systems/       build_system, input_controller
-    ├── ai/            ai_controller
-    ├── ui/            hud
+    ├── ai/            ai_controller (parâmetros de dificuldade)
+    ├── ui/            menu, hud
     └── tests/         smoke_test, repro_spin, repro_combat
 tools/                 normalização de sprites e de tiles + análise de órbita
 .opencode/agents/      video_analyst (analisa vídeos de gameplay frame a frame)
@@ -98,9 +103,12 @@ muda o jogo sem tocar em lógica.
 | `RTS_REPRO=1 …` | cenário fixo **sem inimigo**; traço por frame em `/tmp/repro/trace.txt` |
 | `RTS_REPRO_SHOTS=1` | com o acima, também salva os frames em PNG |
 | `RTS_REPRO_COMBAT=1 …` | cenário **com combate** em 3 fases (o que reproduz a órbita); traço com `goal`/`dgoal` em `game/recordings/trace_combat.txt` |
-| `RTS_DEBUG=1 … --quit-after N` | telemetria no console (créditos, energia, unidades presas) |
-| `RTS_SHOT=/caminho.png` | captura um frame e fecha |
-| `RTS_SMOKE=1 …` | roda a suíte de testes (25 verificações) e fecha |
+| `RTS_DEBUG=1 … --quit-after N` | telemetria no console (créditos, energia, unidades presas) + resumo `[METRICS]` ao fim (renda/min, 1º veículo, duração) |
+| `RTS_DIFFICULTY=easy\|normal\|hard` | dificuldade da IA fora do menu (padrão `normal`) |
+| `RTS_SHOT=/caminho.png` | captura um frame da partida e fecha |
+| `RTS_MENU_SHOT=/caminho.png` | captura uma tela do menu e fecha (o menu não auto-inicia com esta env) |
+| `RTS_MENU_PAGE=diff` | abre o menu direto na página de dificuldade (capturas) |
+| `RTS_SMOKE=1 …` | roda a suíte de testes (33 verificações) e fecha |
 | `--write-movie <arq>.avi --fixed-fps 60` | grava vídeo determinístico (movie maker do Godot); converter com `ffmpeg -i a.avi -c:v libx264 a.mp4` |
 
 Análise do traço (Python, sem dependências externas):
@@ -127,7 +135,7 @@ Guia de leitura do log: [`docs/10-debug.md`](docs/10-debug.md).
 | M1–M7 vertical slice | ✅ |
 | M8 arte (sprites) | ✅ unidades, construções, terreno, ícones |
 | M8 **áudio e efeitos** | ⏳ nada de som ainda |
-| M9 balanceamento + 3 dificuldades | ⏳ |
+| M9 balanceamento + 3 dificuldades | 🟡 dificuldades e métricas prontas; tuning fino pendente |
 | Fase 2 (naval, aéreo, campanha, superarmas, multiplayer, formação dinâmica com líder) | ⏳ |
 
 ### Orbitamento esporádico — resolvido (verificado por A/B)
@@ -164,6 +172,41 @@ agente `video_analyst` (GLM-5.3-Flash), em paralelo com o traço numérico.
 | `path_index` congelado | 48,8 | 38,8 | −20% |
 
 Smoke `25/25` · simulação de 300 s sem erros e sem fogo amigo · import 0 erros.
+
+### Attack-move atravessando o inimigo — resolvido (A/B)
+
+> **Sintoma:** unidades em attack-move atiravam **andando** pelo inimigo e
+> viravam `IDLE` em pleno combate; quase nenhuma entrava em estado `ATTACK`.
+
+**Causa** (`game/scripts/units/unit.gd`, `_combat_tick`): o ramo que parava a
+unidade em alcance tinha o guard
+
+```gdscript
+if dist <= reach and not attack_target.has_method("is_building"):
+```
+
+`Unit` **e** `Building` definem `is_building()`, então `not …has_method(…)` é
+**sempre false** — o ramo nunca executava. O único caminho vivo para `ATTACK`
+era a retaliação em `take_damage`.
+
+**Correção (2 partes):**
+
+1. em `ATTACK_MOVE` com alvo em alcance → limpar `path` e entrar em `ATTACK`
+   (a ordem simples `MOVE` segue andando atirando — decisão mantida);
+2. `_resume_atkmove`: quando o alvo morre/perdido, **retoma** o caminho até
+   `move_target` em vez de virar `IDLE` e esquecer a ordem. A flag é zerada
+   em toda nova ordem (`order_move/attack/attack_move/stop`).
+
+**Resultado (A/B, 4 traços por condição, `RTS_REPRO_COMBAT`):**
+
+| Métrica | antes | depois | Δ |
+|---|---:|---:|---|
+| frames em `ATTACK` | 0,4% | **33,2%** | — |
+| transições ATKMOVE→ATK | 204 | **4650** | — |
+| ATKMOVE→IDLE (desistindo no meio) | 4462 | 1912 | **−57%** |
+| episódios de órbita | 7,2 | 4,5 | −37% |
+
+Smoke `33/33` · simulação de 300 s sem erros.
 
 ---
 

@@ -271,6 +271,8 @@ func spawn_unit(unit_id: String, pid: int, cell: Vector2i, silent := false) -> U
 	u.position = grid.center(cell)
 	u.home_pos = u.position
 	units.append(u)
+	if u.def.kind == "vehicle":
+		game.record_first_vehicle(pid)
 	if not silent and pid == 0:
 		game.notify("Unidade pronta: " + u.def.display_name, "ok")
 	return u
@@ -284,7 +286,7 @@ func spawn_building(building_id: String, pid: int, origin: Vector2i, complete: b
 	evacuate_units(b.rect_cells())
 	if complete:
 		b.state = Building.S.ATIVO
-		b.hp = b.def.max_hp
+		b.hp = b.def.max_hp * game.hp_mult(pid)
 	game.building_ready.emit(pid, building_id)
 	return b
 

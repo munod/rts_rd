@@ -46,6 +46,9 @@ var _face_timer := 0.0
 ## melhor distância ao destino desde o último caminho
 var _goal_dist := INF
 var _msg_cd := 0.0
+## a unidade parou para lutar SAINDO de um attack-move: quando o combate
+## acabar, retoma o caminho até `move_target` em vez de virar IDLE
+var _resume_atkmove := false
 
 var world = null
 var game = null
@@ -58,7 +61,7 @@ static func create(unit_id: String, pid: int, p_world, p_game) -> Unit:
 	var u := Unit.new()
 	u.def = p_game.unit_def(unit_id)
 	u.owner_id = pid
-	u.hp = u.def.max_hp
+	u.hp = u.def.max_hp * p_game.hp_mult(pid)
 	u.world = p_world
 	u.game = p_game
 	u.position = Vector2.ZERO
@@ -151,6 +154,7 @@ func order_move(pos: Vector2) -> void:
 		return
 	PathLog.event("ORDER_MOVE", self, "para=(%d,%d)" % [int(pos.x), int(pos.y)], 0.0)
 	_retries = 0
+	_resume_atkmove = false
 	attack_target = null
 	state = S.MOVE
 	move_target = pos
@@ -163,6 +167,7 @@ func order_attack_move(pos: Vector2) -> void:
 		return
 	PathLog.event("ORDER_ATKMOVE", self, "para=(%d,%d)" % [int(pos.x), int(pos.y)], 0.0)
 	_retries = 0
+	_resume_atkmove = false
 	state = S.ATTACK_MOVE
 	attack_target = null
 	move_target = pos
@@ -175,6 +180,7 @@ func order_attack(target: Node2D) -> void:
 		return
 	PathLog.event("ORDER_ATK", self, "alvo=" + (target.def.id if target != null and target.has_method("is_unit") else "?"), 0.0)
 	_retries = 0
+	_resume_atkmove = false
 	attack_target = target
 	state = S.ATTACK
 	stuck_timer = 0.0
@@ -183,6 +189,7 @@ func order_attack(target: Node2D) -> void:
 func order_stop() -> void:
 	if not alive():
 		return
+	_resume_atkmove = false
 	attack_target = null
 	path = PackedVector2Array()
 	state = S.IDLE
@@ -556,7 +563,14 @@ func _combat_tick(delta: float) -> void:
 			attack_target = world.acquire_target(self)
 		if attack_target == null:
 			if state == S.ATTACK:
-				state = S.IDLE
+				# Parou para lutar saindo de um attack-move? Terminou o
+				# combate → retoma o caminho em vez de esquecer a ordem.
+				if _resume_atkmove and move_target != Vector2.ZERO:
+					_resume_atkmove = false
+					state = S.ATTACK_MOVE
+					set_path_to(move_target)
+				else:
+					state = S.IDLE
 			return
 
 	if not def.can_attack or attack_target == null:
@@ -571,11 +585,15 @@ func _combat_tick(delta: float) -> void:
 			set_path_to(attack_target.position)
 		return
 
-	# em alcance: para de andar e atira
-	if state == S.ATTACK_MOVE or state == S.MOVE:
-		if dist <= reach and not attack_target.has_method("is_building"):
-			path = PackedVector2Array()
-			state = S.ATTACK if attack_target != null else state
+	# em alcance: para de andar e atira. Só o ATTACK_MOVE para — a ordem
+	# simples (MOVE) segue o caminho atirando de passagem (decisão do jogador).
+	# O guard `not attack_target.has_method("is_building")` era SEMPRE false
+	# (Unit E Building definem is_building()), então o ramo nunca executava:
+	# unidades atravessavam o inimigo e viravam IDLE em pleno combate.
+	if state == S.ATTACK_MOVE:
+		path = PackedVector2Array()
+		state = S.ATTACK
+		_resume_atkmove = true
 
 	if attack_target != null and is_instance_valid(attack_target):
 		_update_facing(attack_target.position - position, delta)
@@ -702,6 +720,9 @@ func take_damage(amount: float, weapon: String, attacker: Node2D) -> void:
 	if def.can_attack and attack_target == null and state != S.HARVEST and state != S.RETURN:
 		if attacker is Node2D and attacker.has_method("alive") and attacker.alive():
 			attack_target = attacker
+			# veio de um attack-move? ao terminar a briga, retoma o caminho
+			if state == S.ATTACK_MOVE:
+				_resume_atkmove = true
 			state = S.ATTACK
 
 
@@ -832,7 +853,7 @@ func _return_tick(delta: float) -> void:
 	var batch: int = mini(cargo, 250)
 	var value_per_unit := 2 if cargo_kind == 2 else 1
 	cargo -= batch
-	game.add_credits(owner_id, batch * value_per_unit)
+	game.add_income(owner_id, batch * value_per_unit)
 	queue_redraw()
 	if cargo <= 0:
 		cargo_kind = 0

@@ -1,20 +1,32 @@
 extends Node
 class_name AIController
 ## IA do oponente (GDD 07): macro build order, produção, ondas e defesa.
+## Parâmetros de dificuldade vêm de `GameState.diff_param` (GDD 07 §7).
 
 const TICK := 1.0
-const ATTACK_MIN_FORCE := 6
 
 var game = null
 var world = null
 var build: BuildSystem = null
 
 var timer := 0.0
-var wave_timer := 45.0
+## segundos até a 1ª onda (diff: 600/480/360 = 10/8/6 min)
+var wave_timer := 480.0
+## força mínima para sair (diff: 4/6/9)
+var min_force := 6
+## reação a ataque na base (diff: 6/3/1 s)
+var reaction_delay := 3.0
+## erros intencionais: chance de atrasar uma ordem em 1..N s (GDD 07 §7)
+var mistake_chance := 0.12
+var mistake_delay := 2.0
+## expansão: "never" | "phase2" | "aggressive"
+var expansion := "phase2"
 var plan_index := 0
 var _spot_fail := 0
 var attack_target := Vector2.ZERO
 var scouting_done := false
+## timer da reação de defesa (começa negativo = sem ameaça pendente)
+var _reaction_timer := -1.0
 
 var PLAN := [
 	"warfactory", "power", "barracks", "refinery", "silo", "power",
@@ -24,11 +36,37 @@ var PLAN := [
 
 func _ready() -> void:
 	timer = 2.0
+	# puxa os parâmetros da dificuldade escolhida (GDD 07 §7)
+	wave_timer = float(game.diff_param("first_attack"))
+	min_force = int(game.diff_param("wave"))
+	reaction_delay = float(game.diff_param("reaction"))
+	mistake_chance = float(game.diff_param("mistake_chance"))
+	mistake_delay = float(game.diff_param("mistake_delay"))
+	expansion = String(game.diff_param("expand"))
+	# variantes de plano por expansão (GDD 07 §7): Fácil nunca expande
+	# (sem refinarias extras), Difícil encaixa a 2ª refinaria o quanto antes
+	# (~3:00), Normal mantém o plano original (2ª fase).
+	if expansion == "never":
+		PLAN = [
+			"warfactory", "power", "barracks", "silo", "power",
+			"flametower", "warfactory", "radar", "apower", "tesla",
+		]
+	elif expansion == "aggressive":
+		# Fábrica primeiro (destrava coletor/tanque) e a 2ª refinaria logo
+		# em seguida — a janela de economia de 2000 precisa acontecer COM a
+		# Fábrica já ativa, senão o coletor fica bloqueado e a IA fica mais
+		# fraca que a Normal (inversão detectada na validação da sessão 4)
+		PLAN = [
+			"warfactory", "refinery", "power", "barracks", "silo",
+			"power", "flametower", "warfactory", "radar", "apower", "tesla",
+		]
 
 
 func _process(delta: float) -> void:
 	if game.game_finished:
 		return
+	# onda conta em tempo REAL (independe dos erros intencionais abaixo)
+	wave_timer -= delta
 	timer -= delta
 	if timer > 0.0:
 		return
@@ -36,10 +74,15 @@ func _process(delta: float) -> void:
 	if OS.get_environment("RTS_DEBUG") == "1":
 		print("[AI] tick cr=%d harv<3=%s" % [game.credits_of(1),
 			str(world.units_of(1).filter(func(u): return is_instance_valid(u) and u.def.harvests).size() < 3)])
-	_macro()
+	# erros intencionais (GDD 07 §7): atrasa ordens de build/produção para
+	# parecer humano — defesa e ondas continuam no tempo certo
+	if mistake_chance > 0.0 and randf() < mistake_chance:
+		timer = randf_range(1.0, mistake_delay)
+	else:
+		_macro()
+		_produce()
 	_defense_check()
-	_produce()
-	_attack_waves(delta)
+	_attack_waves()
 
 
 func _enemy_faction() -> String:
@@ -112,6 +155,9 @@ func _macro() -> void:
 	# plano terminou: mantém construindo usina/refinaria extras
 	if game.credits_of(1) > 1200:
 		var filler := "refinery"
+		if expansion == "never":
+			# Fácil não expande: gasta em silo (armazenamento) no lugar
+			filler = "silo"
 		if game.power_of(1)["ratio"] < 1.2:
 			filler = "power"
 		if game.building_unlocked(1, filler) == "":
@@ -147,10 +193,12 @@ func _produce() -> void:
 	if game.credits_of(1) < 250:
 		return
 
-	# coletores: manter 3 (só gasta o que sobra acima da reserva do plano)
+	# coletores: manter 3 (só gasta o que sobra acima de uma reserva FIXA —
+	# sem ela a reserva do plano, de 2000, bloqueava o coletor de 900 para
+	# sempre com cap de armazenamento 2000 e a IA ficava com 1 coletor só)
 	var harvesters = world.units_of(1).filter(
 		func(u): return is_instance_valid(u) and u.def.harvests)
-	if harvesters.size() < 3 and _spend_ok("harvester"):
+	if harvesters.size() < 3 and _spend_ok("harvester", 500):
 		if build.request_unit(1, "harvester") == "":
 			return
 
@@ -174,12 +222,15 @@ func _produce() -> void:
 			build.request_unit(1, tid)
 
 
-## Só compra unidade se sobrar a reserva da próxima construção do plano.
-func _spend_ok(unit_id: String) -> bool:
+## Só compra unidade se sobrar a reserva. Por padrão é a reserva do plano
+## (próxima construção); `forced_reserve` sobrescreve para itens com reserva
+## própria (coletor = investimento de economia, GDD 03 §4).
+func _spend_ok(unit_id: String, forced_reserve := -1) -> bool:
 	var d: UnitDef = game.unit_def(unit_id)
 	if d == null:
 		return false
-	return game.credits_of(1) - d.cost >= _reserve()
+	var reserve := _reserve() if forced_reserve < 0 else forced_reserve
+	return game.credits_of(1) - d.cost >= reserve
 
 
 # ---------------------------------------------------------------------------
@@ -197,6 +248,7 @@ func _defense_check() -> void:
 			if d < best_d:
 				best_d = d
 				threat = u
+	var base_threat := threat != null
 	# coletor atacado tem prioridade
 	if threat == null:
 		for h in world.units_of(1):
@@ -211,7 +263,17 @@ func _defense_check() -> void:
 			if threat != null:
 				break
 	if threat == null:
+		_reaction_timer = -1.0
 		return
+
+	# reação a ataque NA BASE respeita o atraso da dificuldade; defesa de
+	# coletor é imediata (é a economia — GDD 07 §7 fala só em "ataque na base")
+	if base_threat:
+		if _reaction_timer < 0.0:
+			_reaction_timer = reaction_delay
+		_reaction_timer -= TICK
+		if _reaction_timer > 0.0:
+			return
 
 	var done := 0
 	for u in world.units_of(1):
@@ -225,9 +287,8 @@ func _defense_check() -> void:
 
 
 # ---------------------------------------------------------------------------
-func _attack_waves(_delta: float) -> void:
-	# este método roda 1×/s, então o contador usa TICK (não o delta do frame)
-	wave_timer -= TICK
+func _attack_waves() -> void:
+	# wave_timer decai em _process (tempo real) — aqui só dispara
 
 	if attack_target == Vector2.ZERO:
 		var pbuildings = world.buildings_of(0)
@@ -244,7 +305,7 @@ func _attack_waves(_delta: float) -> void:
 		if u.state == Unit.S.IDLE:
 			ready.append(u)
 
-	if ready.size() >= ATTACK_MIN_FORCE and wave_timer <= 0.0:
+	if ready.size() >= min_force and wave_timer <= 0.0:
 		# Formação, não "todas no mesmo ponto" — era garantia de empilhamento
 		world.order_formation(ready, attack_target, true)
 		wave_timer = 35.0

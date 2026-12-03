@@ -17,7 +17,7 @@ class_name ReproCombat
 ##  4. segue o centróide do grupo com a câmera e grava 1 traço POR FRAME.
 ##
 ## Uso:
-##   RTS_REPRO_COMBAT=1 snap run godot-4 --path game \
+##   RTS_REPRO_COMBAT=1 godot --path game \
 ##     --write-movie <abs>/game/recordings/combat.avi --fixed-fps 60 --quit-after 1500
 
 const DIR := "res://recordings"

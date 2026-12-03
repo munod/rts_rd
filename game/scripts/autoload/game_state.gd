@@ -29,12 +29,137 @@ var game_finished := false
 
 var elapsed := 0.0
 
+# ---------------------------------------------------------------------------
+# Dificuldade (GDD 07 §7) + métricas de partida (M9)
+# ---------------------------------------------------------------------------
+## Parâmetros da IA por dificuldade. `income`/`hp` multiplicam SÓ o jogador 1;
+## o resto afeta timing/decisões do AIController.
+const DIFF_PARAMS := {
+	"easy": {
+		"income": 0.8, "hp": 0.9, "first_attack": 600.0, "wave": 4,
+		"reaction": 6.0, "expand": "never",
+		"mistake_chance": 0.4, "mistake_delay": 4.0,
+	},
+	"normal": {
+		"income": 1.0, "hp": 1.0, "first_attack": 480.0, "wave": 6,
+		"reaction": 3.0, "expand": "phase2",
+		"mistake_chance": 0.12, "mistake_delay": 2.0,
+	},
+	"hard": {
+		"income": 1.15, "hp": 1.0, "first_attack": 360.0, "wave": 9,
+		"reaction": 1.0, "expand": "aggressive",
+		"mistake_chance": 0.02, "mistake_delay": 1.0,
+	},
+}
+
+## easy | normal | hard — escolhida no menu; `RTS_DIFFICULTY` sobrescreve no
+## boot (testes headless). `set_difficulty()` valida o valor.
+var difficulty := "normal"
+
+## Renda acumulada (só coleta — não inclui venda/estorno) e instante do 1º
+## veículo de cada jogador: alimentam o resumo `[METRICS]`.
+var income_total: Array[int] = [0, 0]
+var first_vehicle_at: Array[float] = [-1.0, -1.0]
+
+## true enquanto uma partida está ativa (evita imprimir métricas ao sair no
+## menu) e flag anti-duplicação do resumo.
+var _match_active := false
+var _metrics_printed := false
+
 
 func _ready() -> void:
 	unit_defs = Content.units()
 	building_defs = Content.buildings()
 	for i in 9:
 		control_groups.append([])
+	var env_dif := OS.get_environment("RTS_DIFFICULTY").to_lower()
+	if DIFF_PARAMS.has(env_dif):
+		difficulty = env_dif
+
+
+func set_difficulty(d: String) -> void:
+	difficulty = d if DIFF_PARAMS.has(d) else "normal"
+
+
+func diff_param(key: String) -> Variant:
+	return DIFF_PARAMS[difficulty][key]
+
+
+## Multiplicador de renda da dificuldade (só a IA; GDD 07 §7).
+func income_mult(pid: int) -> float:
+	return 1.0 if pid == HUMAN_PLAYER else float(diff_param("income"))
+
+
+## Multiplicador de HP da dificuldade (só a IA; GDD 07 §7).
+func hp_mult(pid: int) -> float:
+	return 1.0 if pid == HUMAN_PLAYER else float(diff_param("hp"))
+
+
+## Renda de coleta: aplica o multiplicador da dificuldade e alimenta a
+## métrica de income/min. Estornos/vendas continuam em `add_credits`.
+func add_income(pid: int, amount: int) -> void:
+	var v := int(round(float(amount) * income_mult(pid)))
+	income_total[pid] += maxi(v, 0)
+	add_credits(pid, v)
+
+
+## Registra o instante do 1º veículo (tanque/etc.) do jogador.
+func record_first_vehicle(pid: int) -> void:
+	if first_vehicle_at[pid] < 0.0:
+		first_vehicle_at[pid] = elapsed
+
+
+## Zera tudo para uma nova partida. A dificuldade é PRESERVADA (é ela que o
+## menu escolhe). Chamado pelo `main._ready` — cobre menu, restart e o
+## escape hatch `godot --path game res://scenes/main.tscn`.
+func reset_match() -> void:
+	game_finished = false
+	elapsed = 0.0
+	world = null
+	selection = []
+	active_player = HUMAN_PLAYER
+	credits = []
+	faction = ""
+	enemy_faction = ""
+	income_total = [0, 0]
+	first_vehicle_at = [-1.0, -1.0]
+	_storage_warn_cd = 0.0
+	_metrics_printed = false
+	_match_active = true
+	for i in control_groups.size():
+		control_groups[i] = []
+
+
+## Chamado pelo menu: sair da partida (não imprime métricas ao fechar no menu).
+func leave_match() -> void:
+	_match_active = false
+
+
+## Resumo `[METRICS]` (RTS_DEBUG=1): duração, renda/min e tempo até o 1º
+## veículo — a base da validação das dificuldades (M9).
+func print_metrics(winner: int) -> void:
+	if _metrics_printed:
+		return
+	_metrics_printed = true
+	if OS.get_environment("RTS_DEBUG") != "1":
+		return
+	var mins := maxf(elapsed / 60.0, 0.001)
+	print("[METRICS] dif=%s dur=%.1fs vencedor=%s" % [
+		difficulty, elapsed, "?" if winner < 0 else str(winner)])
+	print("[METRICS] renda/min jog=%d (total %d) ia=%d (total %d)  1o_veiculo jog=%s ia=%s" % [
+		int(income_total[0] / mins), income_total[0],
+		int(income_total[1] / mins), income_total[1],
+		_fmt_secs(first_vehicle_at[0]), _fmt_secs(first_vehicle_at[1])])
+
+
+func _fmt_secs(v: float) -> String:
+	return "-" if v < 0.0 else "%.1fs" % v
+
+
+func _exit_tree() -> void:
+	# fecha o jogo no meio de uma partida (ex.: --quit-after nos testes)
+	if _match_active and not _metrics_printed:
+		print_metrics(-1)
 
 
 # ---------------------------------------------------------------------------
@@ -315,4 +440,5 @@ func end_game(winner: int) -> void:
 	if game_finished:
 		return
 	game_finished = true
+	print_metrics(winner)
 	game_over.emit(winner)

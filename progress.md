@@ -131,12 +131,97 @@ balanceamento (M9), então ficou registrado no `task_plan.md`.
 O binário é o snap: **`snap run godot-4`** (4.7.2 stable mono — mesma versão).
 `README.md`, `task_plan.md` e este arquivo foram atualizados.
 
+## Sessão 4 — 2026-12-03 (attack-move, menu e dificuldades)
+
+### 🎯 Escopo do dia (aprovado com o usuário)
+1. fechar o bug latente do attack-move (pré-requisito do balanceamento);
+2. M9: métricas + 3 dificuldades;
+3. menu principal com seleção de dificuldade;
+4. atualizar documentação.
+
+### 🐛 Fix do attack-move (`game/scripts/units/unit.gd`)
+O "achado lateral" da sessão 3 virou correção. Causa: em `_combat_tick` o guard
+`not attack_target.has_method("is_building")` é **sempre false** (`Unit` e
+`Building` definem `is_building()`) — o ramo que parava a unidade nunca
+executava. Unidades em attack-move atravessavam o inimigo atirando e viravam
+`IDLE` em combate. Correção em duas partes:
+
+1. `ATTACK_MOVE` com alvo em alcance → limpa `path` e entra em `ATTACK`
+   (decisão do usuário: ordem simples `MOVE` continua andando atirando);
+2. `_resume_atkmove` — alvo morreu/perdido → **retoma** o caminho até
+   `move_target` em vez de esquecer a ordem; flag zerada em toda nova ordem e
+   também na retaliação de `take_damage`.
+
+**A/B (`RTS_REPRO_COMBAT`, 4 traços por condição):** frames em `ATTACK`
+0,4% → **33,2%** · ATKMOVE→ATK 204 → **4650** · ATKMOVE→IDLE **−57%** ·
+episódios de órbita 7,2 → 4,5 (**−37%**).
+
+### 🍔 Menu principal (novo)
+- `game/scenes/menu.tscn` + `game/scripts/ui/menu.gd` — virou a
+  `run/main_scene`. Página 1: título + Jogar/Sair; página 2: Fácil/Normal/
+  Difícil com descrição + Voltar. Visual: fundo `#14161B`, vermelho soviético
+  no título, azul aliado nos botões.
+- **Auto-start nos testes**: o menu inicia a partida sozinho em headless, com
+  `--quit-after`/`--write-movie` ou com env `RTS_*` — todos os comandos
+  documentados continuam válidos. Escape hatch: `godot --path game
+  res://scenes/main.tscn`.
+- Hooks de captura: `RTS_MENU_SHOT=/caminho.png` (Wayland sem screencopy não
+  deixava capturar de fora) e `RTS_MENU_PAGE=diff`.
+- Tela de fim ganhou **"Menu principal"**; `GameState.reset_match()` conserta
+  o bug latente do restart (`game_finished` nunca zerava → IA morta após
+  "Reiniciar").
+
+### ⚖️ M9 — dificuldades, métricas e economia
+- `GameState.DIFF_PARAMS` (GDD 07 §7): renda ×0,8/1,0/1,15 · HP ×0,9/1,0/1,0 ·
+  1º ataque 10/8/6 min · onda 4/6/9 · reação de defesa 6/3/1 s · expansão
+  nunca/2ª fase/agressiva (variantes de PLAN) · erros intencionais (atraso
+  aleatório de 1..N s só em build/produção — defesa e ondas no tempo certo).
+- `[METRICS]` no fim da partida (`RTS_DEBUG=1`): renda/min por jogador,
+  tempo até o 1º veículo, duração.
+- `RTS_DIFFICULTY=easy|normal|hard` para testes headless.
+- **Bug de economia encontrado na validação**: a IA ficava com **1 coletor
+  para sempre** — `_spend_ok` exigia `créditos − custo ≥ reserva do plano`
+  (2000) e com cap 2000 o coletor (900) era bloqueado eternamente.
+  Corrigido com reserva fixa de 500 para o coletor. Resultado (300 s,
+  Normal): coletores 1 → **3**, renda/min IA 1255 → **1931 (+53%)**,
+  1º tanque **287,6 s**.
+- **Inversão hard/normal detectada na validação das 3 dificuldades**: o plano
+  "agressivo" do Difícil pedia a 2ª refinaria (2000) **antes** da Fábrica de
+  Guerra — a janela de economia aconteceu com o coletor ainda bloqueado
+  (48 `REQ-FAIL`), e o hard terminou **mais fraco que o normal** (renda 7488
+  vs 10000). Corrigido: Fábrica 1ª, refinaria 2ª. Validação final das 3
+  dificuldades (300 s, 0 erros):
+
+  | Dificuldade | Renda/min IA | 1º veículo |
+  |---|---:|---:|
+  | Fácil | 1004 | >310 s |
+  | Normal | 1931 | ~299 s |
+  | Difícil | **2670** | **249 s** |
+
+### 🧪 Verificação
+| Teste | Resultado |
+|---|---|
+| `godot --headless --import --path game` | 0 erros |
+| `RTS_SMOKE=1 …` (através do menu) | **33/33 PASS** |
+| `RTS_DEBUG=1 … --quit-after 45000` | 0 erros, `[METRICS]` emitido |
+| `RTS_DIFFICULTY=easy/normal/hard` (3 sims) | renda/HP/timing conforme GDD |
+| Captura do menu (`RTS_MENU_SHOT`) | 2 páginas renderizando corretamente |
+| A/B órbita pós-fix | −37% episódios |
+
+### ⏳ Pendente
+- **M8**: explosões/efeitos, sons e trilha (nada de `AudioStream` ainda).
+- **M9**: tuning fino com as métricas + validação jogável das dificuldades.
+
 ## Ambiente
-- `snap run godot-4 --version` → 4.7.2.stable.mono.official
-- Run do jogo: `snap run godot-4 --path game`
-- Debug: `RTS_DEBUG=1 snap run godot-4 --headless --path game --quit-after 45000`
-- Teste: `RTS_SMOKE=1 snap run godot-4 --headless --path game`
-- Repro de combate: `RTS_REPRO_COMBAT=1 snap run godot-4 --headless --path game`
+- `godot --version` → 4.7.2.stable.mono.official (**`godot` está no PATH**:
+  `~/.local/bin/godot`; o snap `snap run godot-4` também funciona — mesma versão)
+- Run do jogo: `godot --path game` (abre o **menu principal**)
+- Direto na partida (sem menu): `godot --path game res://scenes/main.tscn`
+- Debug: `RTS_DEBUG=1 godot --headless --path game --quit-after 45000`
+- Teste: `RTS_SMOKE=1 godot --headless --path game`
+- Repro de combate: `RTS_REPRO_COMBAT=1 godot --headless --path game`
+- Dificuldade fora do menu: `RTS_DIFFICULTY=easy|normal|hard` (padrão normal)
+- Captura do menu: `RTS_MENU_SHOT=/tmp/x.png [RTS_MENU_PAGE=diff] godot --path game`
 
 ## Decisões registradas
 - Economia: minério **1 cr/unidade**, gem **2 cr/unidade**, célula 400,
@@ -144,3 +229,7 @@ O binário é o snap: **`snap run godot-4`** (4.7.2 stable mono — mesma versã
 - Créditos iniciais **1500**; armazenamento = refinaria (2000) + silos (1500);
   excedente é queimado.
 - Facções: jogador = Aliados, IA = Soviéticos.
+- **Ordem simples (botão direito) NÃO para para atacar** — só o attack-move
+  (A) para em inimigo em alcance e retoma o destino depois (decisão sessão 4).
+- Menu principal é a scene raiz; testes headless auto-iniciam a partida
+  (headless / `--quit-after` / envs `RTS_*`).
