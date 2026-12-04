@@ -134,6 +134,17 @@ Planejamento completo em [`docs/plano-ciclo-protocolo96.md`](docs/plano-ciclo-pr
 M13 modo sobrevivência → M14 personalidade das unidades. Changelog em
 [`CHANGELOG.md`](CHANGELOG.md).
 
+### M11 — QoL + juice de UI ✅ (sessão 6)
+- [x] Fila: barra de progresso no rodapé do botão ativo (`_queue_overlay`)
+- [x] Tooltips: custo, energia %+d MW, pré-requisito; unidades com HP
+- [x] Névoa com borda suave (`TEXTURE_FILTER_LINEAR` na máscara)
+- [x] Sombra projetada em unidades e prédios
+- [x] Screen shake (morte de unidade 1,5–2,5 px, prédio 6 px)
+- [x] Créditos animados + pulso na barra de energia ao concluir usina
+- [x] Fix: `RTS_SHOT` salvava mas não fechava o jogo (README prometia)
+- [x] Aceite: `docs/img/gameplay_m11.png`, import 0 erros, smoke 33/33
+Status: **complete**
+
 ## Verificação automatizada
 | Teste | Comando | Status |
 |---|---|---|

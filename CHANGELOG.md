@@ -22,6 +22,10 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
   - AudioLDM **recusado** por licença CC-BY-NC (bloqueia publicação)
 - **VFX:** fumaça abaixo de 50% de HP, decals persistentes (cratera com
   destroços, queimadura) e faíscas na morte de unidades
+- **QoL + juice de UI (M11):** barra de progresso na fila, tooltips com
+  energia/requisito, névoa com borda suave, sombras projetadas, screen shake,
+  créditos animados e pulso na barra de energia
+- **Fix:** `RTS_SHOT` salvava a captura mas não fechava o jogo
 - **Identidade Protocolo 96 (M10):** nome definitivo, intro de 1956 no menu,
   Ígneo na UI, lore no GDD (Coalizão Ocidental × Pacto Oriental)
 - `CHANGELOG.md` e `docs/plano-ciclo-protocolo96.md`
@@ -29,7 +33,7 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ### Planejado (restante do ciclo)
 
 Ver [`docs/plano-ciclo-protocolo96.md`](docs/plano-ciclo-protocolo96.md):
-M11 QoL/juice · M12 energia tática + blecaute · M13 modo sobrevivência ·
+M12 energia tática + blecaute · M13 modo sobrevivência ·
 M14 personalidade das unidades · trilha (música).
 
 ## [0.1.0] — 2026-12-03

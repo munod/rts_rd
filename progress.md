@@ -335,10 +335,33 @@ episódios de órbita 7,2 → 4,5 (**−37%**).
 | `RTS_SMOKE=1` | **33/33 PASS**, `[AUDIO] 20 sfx, 9 vozes` |
 | filme de combate 15 s (`--write-movie` + `RTS_REPRO_COMBAT`) | trilha de áudio PCM no AVI; `volumedetect`: mean −17,8 dB, máx 0 dB (2/120000 amostras clipadas → limiter adicionado) |
 
-### ⏳ Próximo (M11 — QoL + juice de UI)
-Fila visual (preenchimento + contador x3), tooltips (custo/MW/requisito),
-névoa com borda suave (shader), sombra projetada, screen shake, créditos
-animados. Depois: M12 energia tática → M13 sobrevivência → M14 personalidade.
+### ✅ M11 — QoL + juice de UI (mesma sessão)
+- **Fila:** barra de progresso no rodapé do botão ativo (`_queue_overlay`,
+  ColorRect 4 px à direita→esquerda); contador "×N" já existia nas unidades
+- **Tooltips:** custo, **energia %+d MW** gerada/consumida e mensagem de
+  pré-requisito nas construções; HP nas unidades
+- **Névoa suave:** `texture_filter = LINEAR` na máscara de visão — borda com
+  gradiente em vez de células quadradas (visível em `docs/img/gameplay_m11.png`)
+- **Sombras projetadas:** elipse 1,4×0,75 deslocada nas unidades; retângulo
+  deslocado nos prédios
+- **Screen shake:** `camera.shake()` — unidade 1,5–2,5 px, prédio 6 px,
+  decai ~0,1 s pelo `offset` da Camera2D (não mexe na posição lógica)
+- **Economia viva:** créditos rolam até o saldo real; pulso branco + borda
+  na barra de energia ao concluir uma usina
+- **Fix:** `RTS_SHOT` salvava o PNG mas nunca chamava `quit()` (README
+  prometia "e fecha")
+
+### 🧪 Verificação (M11)
+| Teste | Resultado |
+|---|---|
+| import | 0 erros (3 parse errors do M11 corrigidos: `Rect2+Vector2`, `:=` com Variant ×2) |
+| `RTS_SMOKE=1` | **33/33 PASS** |
+| `RTS_SHOT` | `docs/img/gameplay_m11.png` — névoa suave, sombras e HUD com tooltips; processo encerra sozinho |
+
+### ⏳ Próximo (M12 — energia tática + blecaute)
+Redirecionamento de energia entre setores na power bar; sabotagem que cega
+a névoa do inimigo; IA reage; balancear em `content.gd`. Depois: M13
+sobrevivência → M14 personalidade.
 
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do

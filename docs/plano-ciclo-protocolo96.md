@@ -92,16 +92,22 @@ smoke 33/33, `task_plan.md` e `progress.md` atualizados.
 
 ---
 
-## M11 — QoL + juice de UI
+## M11 — QoL + juice de UI ✅
 
-- [ ] Fila: preenchimento semitransparente no ícone + contador "x3"
-- [ ] Tooltips: custo, **+MW gerado**, pré-requisito (Refinaria/Fábrica)
-- [ ] Névoa de guerra com borda suave (shader/máscara, sem serrilhado)
-- [ ] Sombra projetada nas unidades (sprite preto com offset)
-- [ ] Screen shake proporcional ao tamanho da explosão
-- [ ] Créditos com contador animado; pulso na barra de energia ao construir
-      usina
-- [ ] Aceite: fila e tooltip visíveis em captura; névoa sem serrilhado
+- [x] Fila: barra de progresso no rodapé do botão (ativo) + contador "×N"
+      já existente nas unidades
+- [x] Tooltips: custo, **energia %+d MW** gerada/consumida e pré-requisito
+      (mensagem de `building_unlocked`); unidades com HP
+- [x] Névoa de guerra com borda suave (`texture_filter = LINEAR` na máscara)
+- [x] Sombra projetada nas unidades (elipse 1,4×0,75 deslocada) e nos prédios
+- [x] Screen shake proporcional: morte de unidade 1,5–2,5 px, prédio 6 px
+      (`camera.shake()`, decai em ~0,1 s via `offset`)
+- [x] Créditos com contador animado; pulso branco na barra de energia ao
+      concluir uma usina (`power_bar.pulse`)
+- [x] **Bônus:** `RTS_SHOT` agora fecha o jogo depois de salvar (o README
+      prometia e o código não fazia)
+- [x] Aceite: captura `docs/img/gameplay_m11.png` (névoa suave visível),
+      import 0 erros, smoke 33/33
 
 ---
 
