@@ -102,8 +102,9 @@ Status: **complete**
       ataque inimigo, vitória/derrota)
 - [x] VFX: fumaça abaixo de 50% HP (unidade e prédio), **decals persistentes**
       (cratera com destroços / queimadura, máx. 40), faíscas na morte
-- [ ] Trilha (música) — pendente
-Status: **in_progress**
+- [x] **Trilha** (`tools/gen_music.py`): loop procedural de 19,2 s em Am
+      (sub-bass, drone, arp metálico, hi-hat), bus `Music`, loop nativo PCM16
+Status: **complete**
 
 ### M9 — Balanceamento 🟡 (sessão 4 — dificuldades e métricas prontas)
 - [x] Métricas de partida: `[METRICS]` no fim (`RTS_DEBUG=1`) — renda/min por
@@ -116,8 +117,24 @@ Status: **in_progress**
 - [x] Bug de economia da IA: reserva do plano (2000) bloqueava o coletor (900)
       para sempre → `_spend_ok(forced_reserve=500)`; IA agora chega a 3
       coletores e renda/min 1255 → 1931 (+53%), 1º tanque ~288 s
-- [ ] Tuning fino com as métricas (custos/tempo por dificuldade)
-- [ ] Validação jogável de cada dificuldade (sentir o ritmo)
+- [x] **Onboarding 60 s** (`scripts/ui/hints.gd`): 5 dicas contextuais que
+      avançam na ação do jogador, salvas em `user://onboarding.cfg`,
+      `RTS_HINTS=1` força — commit `5855803`
+- [x] **Tuning fino — 1º veículo (A/B com diagnóstico):**
+      causa raiz = `_reserve()` virava o custo do próximo prédio do plano
+      (refinaria = 2000) e travava toda produção militar (`spend=false` de
+      t=141 a t=353 no `[DIAG-TANK]`) — mesmo sintoma do bug do coletor
+      (sessão 4). Correção: escalão 6×inf → 1 blindado (razão 1:3) +
+      `_spend_ok(tid, 500)` para tanques.
+
+      | 1º veículo IA | Easy | Normal | Hard |
+      |---|---:|---:|---:|
+      | baseline | 482–509 s | **295 s** | 249 s |
+      | correção | **397 s** | **248 s (−16%)** | **201 s** |
+
+      Escada preservada: renda 1804 < 2577 < 2973; passivo dura
+      638 > 518 > 395 s. Normal 4,1 min ≈ meta ~3–4 min do GDD 01 §6.
+- [ ] Validação jogável de cada dificuldade (sentir o ritmo) — playtest humano
 Status: **in_progress**
 
 ### M10 — Identidade Protocolo 96 ✅ (sessão 6 — 2026-12-03)

@@ -23,6 +23,7 @@ var mistake_delay := 2.0
 var expansion := "phase2"
 var plan_index := 0
 var _spot_fail := 0
+var _diag_tank_next := 0.0   # M9: janela do diagnóstico do 1º blindado
 var attack_target := Vector2.ZERO
 var scouting_done := false
 ## timer da reação de defesa (começa negativo = sem ameaça pendente)
@@ -202,9 +203,33 @@ func _produce() -> void:
 		if build.request_unit(1, "harvester") == "":
 			return
 
-	# infantaria
+	# infantaria (escalão base)
 	var infantry = world.units_of(1).filter(
 		func(u): return is_instance_valid(u) and u.def.is_infantry and not u.def.harvests)
+
+	# blindados ANTES do teto de infantaria: com o escalão formado (≥6) a
+	# proporção 1:3 puxa o 1º veículo para ~3–4 min (GDD 01 §6). Antes a IA
+	# fazia 14 fuzileiros primeiro e o 1º tanque só saía ~1 min atrasado.
+	var tanks = world.units_of(1).filter(
+		func(u): return is_instance_valid(u) and u.def.kind == "vehicle" and not u.def.harvests)
+	# M9: diagnóstico do portão do 1º blindado (RTS_DEBUG=1)
+	if OS.get_environment("RTS_DEBUG") == "1" and tanks.is_empty() \
+			and game.elapsed >= _diag_tank_next:
+		_diag_tank_next = game.elapsed + 30.0
+		print("[DIAG-TANK] t=%.0f cred=%d resv=%d inf=%d plan=%d[%s] unlock='%s' spend=%s" % [
+			game.elapsed, game.credits_of(1), _reserve(), infantry.size(),
+			plan_index, str(PLAN[min(plan_index, PLAN.size() - 1)]),
+			str(game.unit_unlocked(1, "medium_tank")), str(_spend_ok("medium_tank"))])
+	if tanks.size() < 8 and infantry.size() >= 6 \
+			and tanks.size() * 3 < infantry.size():
+		var tid := "heavy_tank" if _enemy_faction() == "soviet" else "medium_tank"
+		if game.unit_unlocked(1, tid) and _spend_ok(tid, 500):
+			var r := build.request_unit(1, tid)
+			if OS.get_environment("RTS_DEBUG") == "1":
+				print("[DIAG-TANK] FILA t=%.0f inf=%d -> '%s'" % [
+					game.elapsed, infantry.size(), r])
+			return
+
 	if infantry.size() < 14:
 		var id := _rifle_id()
 		if randf() < 0.45:
@@ -212,14 +237,6 @@ func _produce() -> void:
 		if game.unit_unlocked(1, id) and _spend_ok(id):
 			build.request_unit(1, id)
 			return
-
-	# blindados
-	var tanks = world.units_of(1).filter(
-		func(u): return is_instance_valid(u) and u.def.kind == "vehicle" and not u.def.harvests)
-	if tanks.size() < 8:
-		var tid := "heavy_tank" if _enemy_faction() == "soviet" else "medium_tank"
-		if game.unit_unlocked(1, tid) and _spend_ok(tid):
-			build.request_unit(1, tid)
 
 
 ## Só compra unidade se sobrar a reserva. Por padrão é a reserva do plano

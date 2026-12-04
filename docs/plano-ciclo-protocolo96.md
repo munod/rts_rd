@@ -86,7 +86,9 @@ smoke 33/33, `task_plan.md` e `progress.md` atualizados.
 
 ### Pendente do M8
 
-- [ ] **Trilha (música)** — fora deste ciclo
+- [x] **Trilha (música)** — `tools/gen_music.py`, loop de 19,2 s em Am
+      (sub-bass, drone com LFO, arp metálico, hi-hat), bus `Music`,
+      `set_music("theme_loop")` na partida — commit `36c9a51`
 - [ ] (opcional) ambiências geradas por **Stable Audio Open** na RTX 3060 —
       o loop procedural cobre o caso de uso atual
 
@@ -172,10 +174,14 @@ smoke 33/33, `task_plan.md` e `progress.md` atualizados.
 
 ## Paralelo (não bloqueia o ciclo)
 
-- **M9 tuning fino**: custos/tempo por dificuldade com `[METRICS]` +
-  validação jogável das 3 dificuldades
-- **Onboarding 60 s**: cenário "Treinamento Rápido" ou tooltips dinâmicos
-  (Usina → Refinaria → Coletor → Quartel) antes de playtest externo
+- **M9 tuning fino** ✅ — fechado com A/B + `[DIAG-TANK]`: 1º veículo
+  Normal 295 → **248 s**, Easy 397 s, Hard 201 s; escada verificada
+  (renda 1804/2577/2973, pressão 638/518/395 s). Resta só a
+  **validação jogável** (playtest humano — sentir o ritmo de cada nível)
+- **Onboarding 60 s** ✅ — `OnboardingHints` (`scripts/ui/hints.gd`):
+  5 dicas contextuais no topo que avançam **na ação do jogador** (10 s de
+  fallback), salvas em `user://onboarding.cfg`, força com `RTS_HINTS=1`;
+  commit `5855803`, captura `docs/img/onboarding.png`
 
 ## Fora deste ciclo (Fase 2 — registro no task_plan §4)
 

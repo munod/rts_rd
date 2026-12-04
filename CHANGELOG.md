@@ -33,6 +33,10 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
   (Cauteloso/Disciplinado/Agressivo) como peso em alvo autônomo, veterania
   com insígnia (+6% dano/nível) e 4 barks de unidade (seleção/move/ataque/
   sob fogo)
+- **Onboarding de 60 s (M9):** 5 dicas contextuais que avançam quando o
+  jogador faz a ação (10 s de fallback), salvas em `user://onboarding.cfg`
+- **Trilha (M8):** loop procedural escuro de 19,2 s em Am
+  (`tools/gen_music.py`), bus `Music`, toca na partida
 
 ### Alterado
 
@@ -90,6 +94,14 @@ Conquer: Red Alert*, com pixel art top-down. GDD completo em PT-BR.
   (análise de vídeo de gameplay frame a frame)
 
 ### Corrigido
+
+- **Produção militar da IA travada pela reserva do plano (M9):** o 1º
+  veículo na Normal saía em 295 s (meta ~3–4 min) porque `_reserve()`
+  virava o custo da próxima construção do plano (2000 da refinaria) e
+  exigia 2800 para enfileirar um tanque — com a reserva forçada de 500
+  nos tanques + produção em razão 1:3, o 1º veículo caiu para
+  **248 s (−16%)**; Easy 397 s, Hard 201 s; escada de dificuldades
+  preservada (A/B com worktree, `[DIAG-TANK]`)
 
 - **Orbitamento esporádico** de unidades (waypoint ocupado + desvio local
   excessivo) — episódios −66%, medido por A/B: `README.md` → "Orbitamento"

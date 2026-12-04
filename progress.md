@@ -443,17 +443,56 @@ Correção **A + C** (decidida com o usuário):
   alerta **interrompe** bark em andamento (`_eva_current`), fila de alerta
   de no máximo 1.
 
+### 🎛️ M9 — tuning fino (sessão 7, continuação)
+
+**Problema:** 1º veículo da IA na Normal em **295 s** (meta GDD 01 §6:
+~3–4 min).
+
+**Diagnóstico** (`[DIAG-TANK]`, a cada 30 s com créditos/reserva/plano):
+
+```
+t=95   warfactory enfileirado (custa 2000, espera ~90 s)
+t=141  plan=3[refinery] → resv=2000 → spend=false (tanque: 800+2000=2800!)
+t=172..233  cred 800–1200 — produção militar TODA travada pela reserva
+t=353  FILA do 1º tanque
+```
+
+**Causa raiz:** `_reserve()` devolve o **custo do próximo prédio do plano**
+(refinaria = 2000) quando exército ≥ 8 — mesma raiz do bug do coletor da
+sessão 4 (reserva roubando a fila de produção). Infantaria e tanques
+exigiam 2100/2800 de crédito simultaneamente ao plano que também puxava
+2000.
+
+**Correção (2 partes):**
+1. produção alterna **escalão 6× infantaria → 1 blindado** (razão 1:3) em
+   vez de 14 infantaria antes de qualquer blindado;
+2. tanques com **reserva forçada 500** (`_spend_ok(tid, 500)`) — portão
+   cai de 2800 para 1300.
+
+**A/B (worktree baseline `b259e65` × correção, Normal, n=2 por lado):**
+
+| Métrica | baseline | correção |
+|---|---:|---:|
+| 1º veículo Normal | 295,3 / **295,5** s | **247,7 s** (−16%) |
+| tentativa só-razão (sem reserva) | — | 408,4 / 367,4 s (pior! a razão sozinha não bastava) |
+| renda IA/min Normal | 3033 | 2577 |
+| Easy / Hard | 482–509 / 249 s | **397 / 201 s** |
+
+Escada verificada: 1º veículo 397 > 248 > 201 s; renda 1804 < 2577 <
+2973; pressão no passivo 638 > 518 > 395 s. Smoke **39/39**.
+
 ### 🏁 Fim do ciclo "Protocolo 96"
 | Entrega | Estado |
 |---|---|
 | M10 Identidade | ✅ nome, intro de 1956, Ígneo, GDD |
-| M8 Áudio + VFX | ✅ pipeline local (Kokoro + procedural), 20 SFX, 14 vozes, fumaça/decals |
+| M8 Áudio + VFX | ✅ pipeline local (Kokoro + procedural), 20 SFX, 14 vozes, fumaça/decals, **trilha** |
 | M11 QoL + juice | ✅ fila, tooltips, névoa suave, sombras, shake, créditos animados |
 | M12 Energia tática | ✅ rotas + sabotagem (blecaute), IA reage |
 | M13 Sobrevivência | ✅ ondas + upgrades 3-de-5, menu 2 modos |
-| M14 Personalidade | ✅ traços, veterania, barks |
-| M9 tuning fino | ⏳ paralelo (pendente) |
-| Onboarding 60 s / trilha | ⏳ pendentes |
+| M14 Personalidade | ✅ traços, veterania, barks (+ ajuste A+C pós-playtest) |
+| Onboarding 60 s | ✅ `OnboardingHints` (5 dicas por ação) |
+| M9 tuning fino | ✅ 1º veículo Normal 295 → **248 s** (A/B + `[DIAG-TANK]`); Easy 397 s, Hard 201 s |
+| Validação jogável | ⏳ depende do playtest humano |
 
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do
