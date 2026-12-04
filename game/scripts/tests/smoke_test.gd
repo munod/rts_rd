@@ -184,9 +184,13 @@ func s0d_hud_area() -> bool:
 
 func _painel_opaco(p) -> bool:
 	var sb = p.get_theme_stylebox("panel")
-	if not (sb is StyleBoxFlat):
-		return false
-	return (sb as StyleBoxFlat).bg_color.a >= 0.99
+	if sb is StyleBoxFlat:
+		return (sb as StyleBoxFlat).bg_color.a >= 0.99
+	# M14/identidade: moldura 9-slice assada sobre fundo sólido (RGB sem
+	# alpha em panel_bg.png) — opaca por construção
+	if sb is StyleBoxTexture:
+		return (sb as StyleBoxTexture).texture != null
+	return false
 
 
 func _painel_alpha(p) -> String:
@@ -194,6 +198,9 @@ func _painel_alpha(p) -> String:
 	if sb is StyleBoxFlat:
 		var c: Color = (sb as StyleBoxFlat).bg_color
 		return "alpha=%.2f cor=%s" % [c.a, c.to_html()]
+	if sb is StyleBoxTexture:
+		var t := (sb as StyleBoxTexture).texture
+		return "moldura=%s" % ("ok" if t != null else "SEM TEXTO")
 	return "stylebox=" + sb.get_class()
 
 

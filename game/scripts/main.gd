@@ -8,6 +8,7 @@ var input_ctl: InputController
 var hud: Hud
 var ai: AIController
 var survival: SurvivalController
+var mission_ctl: MissionController
 
 
 func _ready() -> void:
@@ -18,10 +19,28 @@ func _ready() -> void:
 	# RTS_SURVIVAL=1 força o modo Sobrevivência fora do menu (testes)
 	if OS.get_environment("RTS_SURVIVAL") != "":
 		game.mode = "survival"
+	# RTS_CAMPAIGN=1 + RTS_MISSION=N força uma missão fora do menu (testes)
+	if OS.get_environment("RTS_CAMPAIGN") != "":
+		game.mode = "campaign"
+		var mstr := OS.get_environment("RTS_MISSION")
+		var n := int(mstr) if mstr != "" else 1
+		game.mission_index = clampi(n - 1, 0, Missions.count() - 1)
 	game.setup_players(Content.FACTION_ALLIED)
+
+	# M15 — dados da missão: seed do mapa, dificuldade da IA, créditos
+	var mission: Dictionary = {}
+	var enemy_kind := ""
+	if game.mode == "campaign":
+		mission = Missions.at(game.mission_index)
+		enemy_kind = str(mission["enemy"]["kind"])
+		if enemy_kind == "ai":
+			game.set_difficulty(str(mission["enemy"].get("difficulty", "normal")))
+		game.credits[0] = int(mission["credits"])
 
 	world = World.new()
 	world.game = game
+	if game.mode == "campaign":
+		world.map_seed = int(mission["seed"])
 	add_child(world)
 	world.generate()
 	game.world = world
@@ -37,9 +56,12 @@ func _ready() -> void:
 	add_child(build)
 	build.setup()
 
-	# M13: no Sobrevivência não existe IA macro — as ondas são do
-	# SurvivalController (a base inimiga continua como alvo estático)
-	if game.mode != "survival":
+	# M13/M15: sem IA macro no Sobrevivência e nas missões "outpost"/"waves"
+	# (base estática ou ondas do SurvivalController); só "skirmish" e a
+	# missão com enemy.kind == "ai" usam o AIController
+	var want_ai: bool = game.mode == "skirmish" \
+		or (game.mode == "campaign" and enemy_kind == "ai")
+	if want_ai:
 		ai = AIController.new()
 		ai.game = game
 		ai.world = world
@@ -73,14 +95,28 @@ func _ready() -> void:
 		AudioManager.set_ambience("amb_wind")
 		AudioManager.set_music("theme_loop")
 
-	# M13: Sobrevivência — controlador de ondas + upgrade entre ondas
-	if game.mode == "survival":
+	# M13: Sobrevivência — controlador de ondas + upgrade entre ondas.
+	# M15: missões "waves" da campanha reutilizam o mesmo controlador.
+	if game.mode == "survival" or (game.mode == "campaign" \
+			and enemy_kind == "waves"):
 		survival = SurvivalController.new()
 		survival.main = self
 		survival.game = game
 		survival.world = world
+		if game.mode == "campaign":
+			survival.fixed_waves = int(mission["enemy"].get("count", 5))
 		add_child(survival)
 		hud.survival = survival
+
+	# M15: controlador de objetivos da missão
+	if game.mode == "campaign":
+		mission_ctl = MissionController.new()
+		mission_ctl.game = game
+		mission_ctl.world = world
+		mission_ctl.hud = hud
+		mission_ctl.survival = survival
+		mission_ctl.setup(mission, game.mission_index)
+		add_child(mission_ctl)
 
 	if OS.get_environment("RTS_SMOKE") == "1":
 		var smoke: Node = SmokeTest.new()

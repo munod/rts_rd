@@ -533,6 +533,52 @@ Escada verificada: 1º veículo 397 > 248 > 201 s; renda 1804 < 2577 <
 | Opções (volumes/tremor/tela cheia) | ✅ overlay `Options` com pause em partida |
 | Identidade visual (SpriteCook) | ✅ cursores, moldura 9-slice, emblema (54/60 créditos) |
 
+## Sessão 8 — 2026-12-04 (Fase 2: campanha)
+
+> Decisão do usuário: Fase 2 começa pela **Campanha** (single-player vende
+> RTS indie; usa a lore; sem dependência de netcode/novos créditos).
+
+### 🔨 O que foi construído (M15)
+- **`Missions`** (`data/missions.gd`): missões como dados puros — seed do
+  mapa, créditos, tipo de inimigo (`outpost` estático / `waves` / `ai`),
+  objetivos primários/secundários e textos de briefing/debriefing em PT-BR;
+  progresso em `user://campaign.cfg` (`is_unlocked` destrava em sequência).
+- **`MissionController`** (`systems/mission.gd`): avalia por frame
+  `destroy` (conta prédios vivos), `protect` (perdeu = derrota se primário)
+  e `survive_waves` (liga no SurvivalController com `fixed_waves`); conecta
+  `game_over` para cobrir **todos** os caminhos de fim (inclusive o
+  `check_victory` padrão do world) — debriefing + progresso sempre.
+- **3 missões**: 1 "Veias dos Cárpatos" (1946, posto sem IA) ·
+  2 "Rede em Chamas" (5 ondas + proteger refinaria — reusa o M13) ·
+  3 "Golpe na Linha 96" (IA hard + secundária de radar + proteger QG).
+- **Menu**: "Campanha" → lista (✓/bloqueadas, contagem 0/3) → briefing
+  (lore + objetivos em amarelo) → "Iniciar missão"; no fim da missão,
+  "Próxima missão ▸" volta direto ao briefing da próxima.
+- **HUD**: painel OBJETIVOS (▸/○/✓) no canto superior; sub da tela de fim
+  vira o debriefing multilinha + botões de navegação.
+
+### 🐛 Bugs encontrados no caminho
+1. **`or` do GDScript devolve bool** — `int(env or "1")` virava `int(true)=1`
+   e `RTS_MISSION=2` sempre rodava a missão 1 → parsing explícito
+   (`int(mstr) if mstr != "" else 1`).
+2. **Smoke quebrou com a moldura** — `sidebar_opaca`/`barra_opaca`
+   exigiam `StyleBoxFlat`; agora aceitam `StyleBoxTexture` com textura
+   (fundo assado = opaco por construção) → 39/39.
+3. **Captura em fullscreen** (`RTS_MENU_SHOT`/`RTS_SHOT` com
+   `fullscreen=true`, monitor 2560×1080): readback do framebuffer devolve
+   um buffer errado — a página parecia ser a de Opções quando o estado
+   debugado (e o jogo) estavam corretos. **Capturar em janela**; registrado
+   como quirk da ferramenta, não bug do jogo. (Caçada longa: logs do
+   Godot + estatística de pixels + A/B janela×fullscreen.)
+
+### 🧪 Verificação (M15)
+| Teste | Resultado |
+|---|---|
+| import + `--check-only` | 0 erros (`Missions.get` renomeado p/ `at` — colidia com `Object.get`) |
+| `RTS_SMOKE=1` | **39/39 PASS** |
+| `RTS_CAMPAIGN=1 RTS_MISSION={1,2,3} RTS_MISSION_TEST=1` | **3/3** `[MISSION] vitória` com progresso 0→1→2 |
+| capturas (janela) | `campaign_list.png`, `campaign_brief.png`, `campaign_objectives.png` |
+
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do
   PATH `~/.local/bin/godot` não existe mais** — usar o snap:

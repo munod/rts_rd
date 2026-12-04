@@ -28,18 +28,26 @@ proteja suas usinas e esmague o comando inimigo."""
 const AUTO_ENVS := [
 	"RTS_SMOKE", "RTS_REPRO", "RTS_REPRO_COMBAT", "RTS_REPRO_SHOTS",
 	"RTS_DEBUG", "RTS_PATHLOG", "RTS_AUTOBASE", "RTS_SHOT", "RTS_DIFFICULTY",
-	"RTS_SURVIVAL",
+	"RTS_SURVIVAL", "RTS_CAMPAIGN",
 ]
 
 var _page_intro: Control
 var _page_main: Control
 var _page_diff: Control
+var _page_camp: Control
+var _page_brief: Control
+var _selected := 0   # missão escolhida no briefing
 var _diff_status: Label
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
+	# voltou da campanha ("Próxima missão") → briefing da próxima direto
+	if GameState.menu_page == "camp":
+		GameState.menu_page = ""
+		_selected = clampi(GameState.mission_index, 0, Missions.count() - 1)
+		_show_brief()
 	# Em modo automático/typo de teste não mostra a intro: direto ao menu.
 	if _auto_start():
 		_page_intro.visible = false
@@ -50,15 +58,21 @@ func _ready() -> void:
 	# RTS_MENU_PAGE=diff abre direto na página de dificuldade (capturas)
 	# RTS_MENU_PAGE=main mostra o menu sem a intro (2 modos visíveis)
 	# RTS_MENU_PAGE=opt mostra o overlay de Opções
-	if OS.get_environment("RTS_MENU_PAGE") == "diff":
+	var mp := OS.get_environment("RTS_MENU_PAGE")
+	if mp == "diff":
 		_show_difficulty()
-	elif OS.get_environment("RTS_MENU_PAGE") == "main":
+	elif mp == "main":
 		_page_intro.visible = false
 		_page_main.visible = true
-	elif OS.get_environment("RTS_MENU_PAGE") == "opt":
+	elif mp == "opt":
 		_page_intro.visible = false
 		_page_main.visible = true
 		Options.open()
+	elif mp == "camp":
+		_show_campaign()
+	elif mp == "brief":
+		_selected = clampi(GameState.mission_index, 0, Missions.count() - 1)
+		_show_brief()
 
 
 ## Captura do menu (RTS_MENU_SHOT=/caminho.png): o ambiente do teste é
@@ -163,11 +177,17 @@ func _build() -> void:
 	_page_intro = _build_intro_page()
 	_page_main = _build_main_page()
 	_page_diff = _build_diff_page()
+	_page_camp = _build_campaign_page()
+	_page_brief = _build_brief_page()
 	box.add_child(_page_intro)
 	box.add_child(_page_main)
 	box.add_child(_page_diff)
+	box.add_child(_page_camp)
+	box.add_child(_page_brief)
 	_page_main.visible = false
 	_page_diff.visible = false
+	_page_camp.visible = false
+	_page_brief.visible = false
 
 
 func _build_intro_page() -> Control:
@@ -195,6 +215,17 @@ func _build_main_page() -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	var camp := _button("Campanha")
+	camp.pressed.connect(_show_campaign)
+	v.add_child(camp)
+
+	var cdesc := Label.new()
+	cdesc.text = "%d missões — a guerra pelo Ígneo começa nos Cárpatos" % Missions.count()
+	cdesc.add_theme_font_size_override("font_size", 13)
+	cdesc.add_theme_color_override("font_color", MUTED)
+	cdesc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(cdesc)
 
 	var play := _button("Jogar")
 	play.pressed.connect(_show_difficulty)
@@ -282,16 +313,142 @@ func _add_difficulty(parent: VBoxContainer, key: String, label: String, desc: St
 	parent.add_child(d)
 
 
-func _show_difficulty() -> void:
-	_diff_status.text = "Dificuldade atual: " + _diff_name(GameState.difficulty)
+# ---------------------------------------------------------------------------
+# Campanha (M15): lista de missões → briefing → partida
+# ---------------------------------------------------------------------------
+func _build_campaign_page() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	var head := Label.new()
+	head.text = "CAMPANHA"
+	head.add_theme_font_size_override("font_size", 26)
+	head.add_theme_color_override("font_color", ACCENT)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(head)
+
+	var prog := Label.new()
+	prog.text = "Missões concluídas: %d/%d" % [
+		maxi(0, Missions.progress() + 1), Missions.count()]
+	prog.add_theme_font_size_override("font_size", 13)
+	prog.add_theme_color_override("font_color", MUTED)
+	prog.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(prog)
+
+	var gap0 := Control.new()
+	gap0.custom_minimum_size = Vector2(0, 6)
+	v.add_child(gap0)
+
+	for i in Missions.count():
+		var unlocked: bool = Missions.is_unlocked(i)
+		var done: bool = i <= Missions.progress()
+		var label := "%d. %s" % [i + 1, str(Missions.at(i)["title"])]
+		if done:
+			label += "   ✓"
+		elif not unlocked:
+			label = "%d.  — bloqueada —" % (i + 1)
+		var b := _button(label, 420, 46)
+		b.disabled = not unlocked
+		if unlocked:
+			var idx := i
+			b.pressed.connect(func():
+				_selected = idx
+				_show_brief())
+		v.add_child(b)
+
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	v.add_child(gap)
+
+	var back := _button("Voltar", 320, 44)
+	back.pressed.connect(_show_main)
+	v.add_child(back)
+	return v
+
+
+func _build_brief_page() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	var t := Label.new()
+	t.name = "BriefTitle"
+	t.add_theme_font_size_override("font_size", 24)
+	t.add_theme_color_override("font_color", ACCENT)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+
+	var body := Label.new()
+	body.name = "BriefBody"
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(720, 0)
+	body.add_theme_font_size_override("font_size", 15)
+	body.add_theme_color_override("font_color", TEXT)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(body)
+
+	var obj := Label.new()
+	obj.name = "BriefObj"
+	obj.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	obj.custom_minimum_size = Vector2(720, 0)
+	obj.add_theme_font_size_override("font_size", 13)
+	obj.add_theme_color_override("font_color", Color("#FFD54F"))
+	obj.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(obj)
+
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	v.add_child(gap)
+
+	var go := _button("Iniciar missão", 340, 48)
+	go.pressed.connect(func():
+		GameState.mode = "campaign"
+		GameState.mission_index = _selected
+		_start_game())
+	v.add_child(go)
+
+	var back := _button("Voltar", 320, 44)
+	back.pressed.connect(_show_campaign)
+	v.add_child(back)
+	return v
+
+
+func _show_campaign() -> void:
+	_hide_all_pages()
+	_page_camp.visible = true
+
+
+func _show_brief() -> void:
+	_hide_all_pages()
+	var m := Missions.at(_selected)
+	_page_brief.get_node("BriefTitle").text = "MISSÃO %d — %s" % [
+		_selected + 1, str(m["title"])]
+	_page_brief.get_node("BriefBody").text = str(m["briefing"])
+	var lines: Array = []
+	for o in m["objectives"]:
+		var mark := "Principal" if bool(o["primary"]) else "Secundária"
+		lines.append("▸ %s: %s" % [mark, str(o["text"])])
+	_page_brief.get_node("BriefObj").text = "\n".join(lines)
+	_page_brief.visible = true
+
+
+func _hide_all_pages() -> void:
 	_page_intro.visible = false
 	_page_main.visible = false
+	_page_diff.visible = false
+	_page_camp.visible = false
+	_page_brief.visible = false
+
+
+func _show_difficulty() -> void:
+	_diff_status.text = "Dificuldade atual: " + _diff_name(GameState.difficulty)
+	_hide_all_pages()
 	_page_diff.visible = true
 
 
 func _show_main() -> void:
-	_page_intro.visible = false
-	_page_diff.visible = false
+	_hide_all_pages()
 	_page_main.visible = true
 
 

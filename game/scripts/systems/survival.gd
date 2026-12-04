@@ -30,6 +30,8 @@ const UPGRADES := [
 var main = null   # set por main.gd
 var game = null
 var world = null
+## M15: >0 = total fixo de ondas (campanha) — depois da última, não agenda.
+var fixed_waves := 0
 
 var wave := 0
 var next_in := FIRST_DELAY
@@ -76,6 +78,8 @@ func _spawn_wave() -> void:
 		"hard":
 			gap -= 10.0
 	next_in = gap
+	if fixed_waves > 0 and wave >= fixed_waves:
+		next_in = 999999.0   # campanha: última onda — quem vence é a missão
 
 	var n := mini(3 + wave * 2, 26)
 	var roster := _roster_for_wave()

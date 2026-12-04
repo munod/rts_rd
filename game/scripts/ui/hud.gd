@@ -62,6 +62,8 @@ var surv_label: Label = null
 ## M9: tutorial da primeira partida (dicas contextuais no topo).
 var hints: OnboardingHints = null
 var hint_label: Label = null
+## M15: objetivos da missão (campanha).
+var obj_box: VBoxContainer = null
 
 
 func _ready() -> void:
@@ -431,7 +433,8 @@ func _process(delta: float) -> void:
 
 	# M13: status da Sobrevivência (onda, pontuação, próxima onda/upgrade)
 	if surv_label != null and survival != null:
-		var txt := "SOBREVIVÊNCIA · onda %d · score %d" % [
+		var prefix := "MISSÃO" if game.mode == "campaign" else "SOBREVIVÊNCIA"
+		var txt := "%s · onda %d · score %d" % [prefix,
 			game.surv_wave, game.surv_score]
 		if survival._pending:
 			txt += "  ·  ESCOLHA UM UPGRADE!"
@@ -779,6 +782,12 @@ func _on_game_over(winner: int) -> void:
 		hints.abort()
 	AudioManager.stop_ambience()
 	AudioManager.play_eva("vitoria" if winner == 0 else "derrota")
+	# M15: o MissionController conecta o sinal DEPOIS da HUD — preenche o
+	# debriefing aqui se ele ainda não rodou (ordem de conexão do signal)
+	if game.mode == "campaign" and game.campaign_debrief == "":
+		var m := Missions.at(game.mission_index)
+		game.campaign_debrief = str(m.get(
+			"debrief_victory" if winner == 0 else "debrief_defeat", ""))
 	var box := _find_vbox(game_over_panel)
 	if box == null:
 		return
@@ -793,6 +802,72 @@ func _on_game_over(winner: int) -> void:
 		t.add_theme_color_override("font_color", Color("#F44336"))
 		s.text = "Sua base foi aniquilada."
 	s.text += "  ·  Tempo: %s" % _fmt_time(game.elapsed)
+
+	# M15 — campanha: debriefing da missão + navegação (próxima/menu)
+	if game.mode == "campaign":
+		if game.campaign_debrief != "":
+			s.text = game.campaign_debrief + "\n\nTempo: %s" % _fmt_time(game.elapsed)
+		s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		s.custom_minimum_size = Vector2(620, 0)
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 14)
+		box.add_child(row)
+		if winner == 0 and game.mission_index + 1 < Missions.count():
+			var nxt := Button.new()
+			nxt.text = "Próxima missão ▸"
+			nxt.custom_minimum_size = Vector2(240, 46)
+			nxt.add_theme_font_size_override("font_size", 18)
+			nxt.pressed.connect(func():
+				game.mission_index += 1
+				game.menu_page = "camp"
+				get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+			row.add_child(nxt)
+		var back := Button.new()
+		back.text = "Menu principal"
+		back.custom_minimum_size = Vector2(200, 46)
+		back.add_theme_font_size_override("font_size", 18)
+		back.pressed.connect(func():
+			game.mode = "skirmish"
+			game.menu_page = ""
+			get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+		row.add_child(back)
+
+
+## M15 — lista de objetivos da missão (canto superior esquerdo).
+func set_objectives(lines: Array) -> void:
+	if obj_box == null:
+		obj_box = VBoxContainer.new()
+		obj_box.position = Vector2(12, 66)
+		obj_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		obj_box.add_theme_constant_override("separation", 2)
+		root.add_child(obj_box)
+	for c in obj_box.get_children():
+		c.queue_free()
+	if lines.is_empty():
+		obj_box.visible = false
+		return
+	var head := Label.new()
+	head.text = "OBJETIVOS"
+	head.add_theme_font_size_override("font_size", 12)
+	head.add_theme_color_override("font_color", Color("#FFD54F"))
+	head.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	head.add_theme_constant_override("outline_size", 4)
+	obj_box.add_child(head)
+	for line in lines:
+		var l := Label.new()
+		l.text = str(line)
+		l.add_theme_font_size_override("font_size", 13)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		l.add_theme_constant_override("outline_size", 4)
+		if str(line).begins_with("✓"):
+			l.add_theme_color_override("font_color", Color("#7EE787"))
+		elif str(line).begins_with("▸"):
+			l.add_theme_color_override("font_color", Color("#E6EDF3"))
+		else:
+			l.add_theme_color_override("font_color", Color("#9AA4B2"))
+		obj_box.add_child(l)
+	obj_box.visible = true
 
 
 func _find_vbox(n: Node) -> VBoxContainer:

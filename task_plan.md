@@ -204,6 +204,43 @@ Status: **complete**
       `veterania_bonus`, `bark_cooldown`); sim 300 s sem erros
 Status: **complete**
 
+## Fase 2 — roadmap (decidida com o usuário 2026-12-04)
+
+Frente escolhida: **Campanha primeiro** (single-player vende RTS indie; usa a
+lore; não depende de netcode nem de novos créditos SpriteCook).
+
+### M15 — Sistema de campanha ✅ (sessão 8)
+- [x] `scripts/data/missions.gd` — tabela de missões (dados puros: seed,
+      créditos, inimigo, objetivos primários/secundários, briefing/
+      debriefing) + progresso em `user://campaign.cfg`
+- [x] `scripts/systems/mission.gd` — **MissionController**: avalia
+      `destroy`/`protect`/`survive_waves` por frame, falha em objetivo
+      primário, vence quando todos os primários cumprem; conecta
+      `game_over` para cobrir QUALQUER caminho de fim (inclusive o
+      `check_victory` padrão) — debriefing + progresso garantidos
+- [x] **3 missões**: 1 "Veias dos Cárpatos" (posto estático, 1946) ·
+      2 "Rede em Chamas" (5 ondas reutilizando o SurvivalController com
+      `fixed_waves`, proteger refinaria) · 3 "Golpe na Linha 96" (IA hard +
+      secundária de radar)
+- [x] Menu: página **CAMPANHA** (lista com ✓/bloqueadas por progresso) →
+      **briefing** (lore + objetivos) → partida; "Próxima missão ▸" na tela
+      de fim; `RTS_MENU_PAGE=camp|brief` para capturas
+- [x] HUD: **painel de OBJETIVOS** (▸ primário / ○ secundário / ✓ concluído,
+      verde/branco/cinza) + debriefing multilinha na tela de fim
+- [x] Infra: `world.map_seed` por missão, sem IA macro em "outpost"/"waves",
+      créditos iniciais da missão, prefixo "MISSÃO" no status de ondas
+- [x] Fix: `env or "1"` — o `or` do GDScript devolveu **bool** (int=1) e
+      sempre caía na missão 1 → parsing explícito de env
+- [x] Fix: smoke `sidebar_opaca`/`barra_opaca` esperavam `StyleBoxFlat` —
+      agora aceitam a moldura `StyleBoxTexture` assada (opaca por construção)
+- [x] Aceite: 3/3 missões com `[MISSION] vitória` headless
+      (`RTS_CAMPAIGN=1 RTS_MISSION=N RTS_MISSION_TEST=1`), smoke **39/39**,
+      capturas `campaign_list/campaign_brief/campaign_objectives.png`
+- ⚠️ **Quirk de captura**: `RTS_MENU_SHOT`/`RTS_SHOT` em **fullscreen**
+      (2560×1080) retornam um buffer errado no readback — capturar em
+      janela (o estado do jogo estava sempre correto; era a leitura do
+      framebuffer)
+
 ## Verificação automatizada
 | Teste | Comando | Status |
 |---|---|---|

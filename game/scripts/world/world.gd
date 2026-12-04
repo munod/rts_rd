@@ -18,6 +18,9 @@ var game = null
 ## Contador de nascimento de unidades (seed da personalidade — M14).
 var spawn_seq := 0
 var rng := RandomNumberGenerator.new()
+## Seed do mapa (M15): missões da campanha usam seeds próprias; o skirmish
+## mantém 20261130. Deve ser ANTES de add_child (o _ready aplica na seed).
+var map_seed := 20261130
 ## Câmera da partida (main.gd) — para o screen shake nas mortes (M11).
 var camera = null
 
@@ -67,7 +70,7 @@ var fx: FxLayer
 
 
 func _ready() -> void:
-	rng.seed = 20261130
+	rng.seed = map_seed
 	add_child(terrain_sprite)
 	terrain_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	terrain_sprite.centered = false

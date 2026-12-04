@@ -41,6 +41,13 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
   (seta/mira/movimento/proibido) nas formas nativas do Godot, moldura
   9-slice aço+vermelho (`UiStyle.frame()`) em botões do menu, painel de
   opções, sidebar e barra inferior, e emblema escudo+raio no menu
+- **Campanha (M15, Fase 2):** sistema completo de missões —
+  `Missions` (tabela + progresso), `MissionController` (objetivos
+  primários/secundários, `destroy`/`protect`/`survive_waves`, debriefing e
+  progresso via sinal `game_over`), 3 missões com lore ("Veias dos
+  Cárpatos" 1946 · "Rede em Chamas" · "Golpe na Linha 96"), páginas
+  CAMPANHA/briefing no menu, painel de OBJETIVOS na HUD e "Próxima missão"
+  na tela de fim
 - **Onboarding de 60 s (M9):** 5 dicas contextuais que avançam quando o
   jogador faz a ação (10 s de fallback), salvas em `user://onboarding.cfg`
 - **Trilha (M8):** loop procedural escuro de 19,2 s em Am

@@ -42,6 +42,11 @@ var surv_score := 0
 var surv_damage := 1.0
 var surv_speed := 1.0
 var surv_power := 0
+## M15 — campanha: missão atual, debriefing da tela de fim e página que o
+## menu deve abrir ao voltar de uma missão ("camp" = briefing da próxima).
+var mission_index := 0
+var campaign_debrief := ""
+var menu_page := ""
 
 # ---------------------------------------------------------------------------
 # Dificuldade (GDD 07 §7) + métricas de partida (M9)
@@ -150,6 +155,8 @@ func reset_match() -> void:
 	surv_damage = 1.0
 	surv_speed = 1.0
 	surv_power = 0
+	# M15: o debriefing é por partida; mission_index/menu_page são do menu
+	campaign_debrief = ""
 	_match_active = true
 	for i in control_groups.size():
 		control_groups[i] = []
