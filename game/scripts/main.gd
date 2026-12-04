@@ -22,16 +22,20 @@ func _ready() -> void:
 	# RTS_CAMPAIGN=1 + RTS_MISSION=N força uma missão fora do menu (testes)
 	if OS.get_environment("RTS_CAMPAIGN") != "":
 		game.mode = "campaign"
+		# RTS_CAMPAIGN=allied|soviet escolhe a campanha (1/"" = Aliados)
+		var cv := OS.get_environment("RTS_CAMPAIGN")
+		game.campaign = "soviet" if cv == "soviet" else "allied"
 		var mstr := OS.get_environment("RTS_MISSION")
 		var n := int(mstr) if mstr != "" else 1
-		game.mission_index = clampi(n - 1, 0, Missions.count() - 1)
-	game.setup_players(Content.FACTION_ALLIED)
+		game.mission_index = clampi(n - 1, 0, Missions.count(game.campaign) - 1)
+	# M16: a facção vem da campanha (skirmish/sobrevivência seguem Aliados)
+	game.setup_players(Missions.campaign(game.campaign)["faction"])
 
 	# M15 — dados da missão: seed do mapa, dificuldade da IA, créditos
 	var mission: Dictionary = {}
 	var enemy_kind := ""
 	if game.mode == "campaign":
-		mission = Missions.at(game.mission_index)
+		mission = Missions.at(game.campaign, game.mission_index)
 		enemy_kind = str(mission["enemy"]["kind"])
 		if enemy_kind == "ai":
 			game.set_difficulty(str(mission["enemy"].get("difficulty", "normal")))

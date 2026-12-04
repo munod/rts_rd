@@ -41,9 +41,10 @@ func _on_result(winner: int) -> void:
 	_finished = true
 	if winner == 0:
 		game.campaign_debrief = str(mission.get("debrief_victory", ""))
-		Missions.set_progress(maxi(Missions.progress(), index))
-		print("[MISSION] vitória: %s (progresso → %d)" % [
-			str(mission.get("title", "?")), Missions.progress()])
+		var camp: String = game.campaign
+		Missions.set_progress(camp, maxi(Missions.progress(camp), index))
+		print("[MISSION] vitória: %s (progresso %s → %d)" % [
+			str(mission.get("title", "?")), camp, Missions.progress(camp)])
 	else:
 		game.campaign_debrief = str(mission.get("debrief_defeat", ""))
 		print("[MISSION] derrota: %s" % str(mission.get("title", "?")))

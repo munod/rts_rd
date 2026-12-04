@@ -577,7 +577,33 @@ Escada verificada: 1º veículo 397 > 248 > 201 s; renda 1804 < 2577 <
 | import + `--check-only` | 0 erros (`Missions.get` renomeado p/ `at` — colidia com `Object.get`) |
 | `RTS_SMOKE=1` | **39/39 PASS** |
 | `RTS_CAMPAIGN=1 RTS_MISSION={1,2,3} RTS_MISSION_TEST=1` | **3/3** `[MISSION] vitória` com progresso 0→1→2 |
-| capturas (janela) | `campaign_list.png`, `campaign_brief.png`, `campaign_objectives.png` |
+| capturas (janela) | `campaign_brief.png`, `campaign_objectives.png` |
+
+### ✅ M16 — Campanha dupla (Aliados × Soviéticos) — continuação da sessão 8
+> Meta: Red Alert tem **14 + 14 = 28**. Estrutura agora, conteúdo em lotes.
+
+- **`Missions.campaigns()`**: duas campanhas (Coalizão Ocidental azul ·
+  Pacto Oriental vermelho) com listas próprias e progresso independente
+  (`done_allied`/`done_soviet`; chave legada `done` migra para as Aliadas).
+- **Jogar de soviético**: `setup_players` recebe a facção da campanha —
+  sidebar inverte (Tanque Pesado/Fuzileiro soviético) e a IA inverte o
+  matchup. `RTS_CAMPAIGN=soviet` testa de ponta a ponta.
+- **Menu em 3 níveis**: Escolha a Campanha (facções coloridas com subtítulo
+  e contagem) → lista por facção (✓/bloqueadas, "Voltar" volta à facção) →
+  briefing → partida.
+- **Lote 1 de conteúdo**: Aliados a1–a6 (as 3 migradas + "Operação Sombra",
+  "Noite de Voltagem" 7 ondas, "Martelo e Bigorna") + Soviéticos s1
+  "Ofensiva Congelada" (abertura do Pacto).
+- **Gotcha do harness**: loop `for spec; set -- $spec` no **zsh não faz
+  word splitting** — o primeiro teste rodou tudo na missão 1 (parecia bug
+  do jogo; era o shell). Corrigido com `spec%%:*`/`spec##*:`.
+
+### 🧪 Verificação (M16)
+| Teste | Resultado |
+|---|---|
+| `RTS_CAMPAIGN=1 RTS_MISSION={1..6}` + `RTS_CAMPAIGN=soviet RTS_MISSION=1` | **7/7** `[MISSION] vitória` — `allied → 0..5`, `soviet → 0` |
+| `RTS_SMOKE=1` | **39/39 PASS** |
+| capturas (janela) | `camp_factions.png`, `camp_list_allied.png`, `camp_list_soviet.png` |
 
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do

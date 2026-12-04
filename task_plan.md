@@ -235,11 +235,37 @@ lore; não depende de netcode nem de novos créditos SpriteCook).
       agora aceitam a moldura `StyleBoxTexture` assada (opaca por construção)
 - [x] Aceite: 3/3 missões com `[MISSION] vitória` headless
       (`RTS_CAMPAIGN=1 RTS_MISSION=N RTS_MISSION_TEST=1`), smoke **39/39**,
-      capturas `campaign_list/campaign_brief/campaign_objectives.png`
+      capturas `camp_list_allied/campaign_brief/campaign_objectives.png`
 - ⚠️ **Quirk de captura**: `RTS_MENU_SHOT`/`RTS_SHOT` em **fullscreen**
       (2560×1080) retornam um buffer errado no readback — capturar em
       janela (o estado do jogo estava sempre correto; era a leitura do
       framebuffer)
+
+### M16 — Campanha dupla: Aliados × Soviéticos (meta 14+14) ✅ (sessão 8)
+> Referência: Red Alert tem 14 missões Aliados + 14 Soviéticos = 28.
+> Estratégia decidida: **estrutura agora, conteúdo em lotes** (lote inicial:
+> Aliados 1–6 e Soviéticos 1).
+- [x] `missions.gd` reestruturado em **`campaigns()`** — duas campanhas com
+      título/subtítulo/accent da facção, lista própria e **progresso
+      independente** (`done_allied`/`done_soviet` no cfg; a chave legada
+      `done` migra como progresso das Aliadas)
+- [x] **Jogar de soviético funciona de ponta a ponta**: `setup_players`
+      recebe a facção da campanha (roster da sidebar inverte: Tanque
+      Pesado, Fuzileiro soviético) e a IA inverte o alvo
+- [x] Menu: **ESCOLHA A CAMPANHA** (Coalizão Ocidental azul × Pacto
+      Oriental vermelho, com subtítulo e contagem) → lista por facção
+      (reconstruída, ✓/bloqueadas) → briefing → partida; "Voltar" da lista
+      volta à escolha de facção
+- [x] **Lote de conteúdo**: Aliados **a1–a6** (as 3 migram + "Operação
+      Sombra" posto/destroy, "Noite de Voltagem" 7 ondas+QG, "Martelo e
+      Bigorna" IA normal+refinaria) e Soviéticos **s1 "Ofensiva
+      Congelada"** (perspectiva do Pacto)
+- [x] Infra: `GameState.campaign`, `RTS_CAMPAIGN=allied|soviet` (1 = Aliados),
+      `RTS_CAMP=soviet`/`RTS_MENU_PAGE=list|camp` para capturas
+- [x] Aceite: **7/7 missões** com `[MISSION] vitória` headless
+      (`allied → 0..5`, `soviet → 0`), smoke **39/39**, capturas
+      `camp_factions/camp_list_allied/camp_list_soviet.png` (janela)
+- [ ] Próximos lotes: Aliados 7–14 e Soviéticos 2–14
 
 ## Verificação automatizada
 | Teste | Comando | Status |

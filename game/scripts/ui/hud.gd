@@ -785,7 +785,7 @@ func _on_game_over(winner: int) -> void:
 	# M15: o MissionController conecta o sinal DEPOIS da HUD — preenche o
 	# debriefing aqui se ele ainda não rodou (ordem de conexão do signal)
 	if game.mode == "campaign" and game.campaign_debrief == "":
-		var m := Missions.at(game.mission_index)
+		var m := Missions.at(game.campaign, game.mission_index)
 		game.campaign_debrief = str(m.get(
 			"debrief_victory" if winner == 0 else "debrief_defeat", ""))
 	var box := _find_vbox(game_over_panel)
@@ -813,7 +813,7 @@ func _on_game_over(winner: int) -> void:
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 14)
 		box.add_child(row)
-		if winner == 0 and game.mission_index + 1 < Missions.count():
+		if winner == 0 and game.mission_index + 1 < Missions.count(game.campaign):
 			var nxt := Button.new()
 			nxt.text = "Próxima missão ▸"
 			nxt.custom_minimum_size = Vector2(240, 46)

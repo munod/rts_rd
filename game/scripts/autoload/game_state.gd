@@ -47,6 +47,8 @@ var surv_power := 0
 var mission_index := 0
 var campaign_debrief := ""
 var menu_page := ""
+## M16: campanha ativa ("allied" | "soviet") — definida na escolha de facção.
+var campaign := "allied"
 
 # ---------------------------------------------------------------------------
 # Dificuldade (GDD 07 §7) + métricas de partida (M9)

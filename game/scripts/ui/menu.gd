@@ -34,9 +34,14 @@ const AUTO_ENVS := [
 var _page_intro: Control
 var _page_main: Control
 var _page_diff: Control
+var _page_factions: Control
 var _page_camp: Control
 var _page_brief: Control
 var _selected := 0   # missão escolhida no briefing
+var _selected_camp := "allied"   # campanha escolhida (M16)
+var _camp_head: Label = null
+var _camp_prog: Label = null
+var _camp_list: VBoxContainer = null
 var _diff_status: Label
 
 
@@ -46,8 +51,13 @@ func _ready() -> void:
 	# voltou da campanha ("Próxima missão") → briefing da próxima direto
 	if GameState.menu_page == "camp":
 		GameState.menu_page = ""
-		_selected = clampi(GameState.mission_index, 0, Missions.count() - 1)
+		_selected_camp = GameState.campaign
+		_selected = clampi(GameState.mission_index, 0,
+			Missions.count(_selected_camp) - 1)
 		_show_brief()
+	# RTS_CAMP=soviet mostra a campanha soviética nas capturas (sem auto-start)
+	if OS.get_environment("RTS_CAMP") == "soviet":
+		GameState.campaign = "soviet"
 	# Em modo automático/typo de teste não mostra a intro: direto ao menu.
 	if _auto_start():
 		_page_intro.visible = false
@@ -69,9 +79,14 @@ func _ready() -> void:
 		_page_main.visible = true
 		Options.open()
 	elif mp == "camp":
+		_show_factions()
+	elif mp == "list":
+		_selected_camp = GameState.campaign
 		_show_campaign()
 	elif mp == "brief":
-		_selected = clampi(GameState.mission_index, 0, Missions.count() - 1)
+		_selected_camp = GameState.campaign
+		_selected = clampi(GameState.mission_index, 0,
+			Missions.count(_selected_camp) - 1)
 		_show_brief()
 
 
@@ -177,15 +192,18 @@ func _build() -> void:
 	_page_intro = _build_intro_page()
 	_page_main = _build_main_page()
 	_page_diff = _build_diff_page()
+	_page_factions = _build_factions_page()
 	_page_camp = _build_campaign_page()
 	_page_brief = _build_brief_page()
 	box.add_child(_page_intro)
 	box.add_child(_page_main)
 	box.add_child(_page_diff)
+	box.add_child(_page_factions)
 	box.add_child(_page_camp)
 	box.add_child(_page_brief)
 	_page_main.visible = false
 	_page_diff.visible = false
+	_page_factions.visible = false
 	_page_camp.visible = false
 	_page_brief.visible = false
 
@@ -217,11 +235,12 @@ func _build_main_page() -> Control:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 
 	var camp := _button("Campanha")
-	camp.pressed.connect(_show_campaign)
+	camp.pressed.connect(_show_factions)
 	v.add_child(camp)
 
 	var cdesc := Label.new()
-	cdesc.text = "%d missões — a guerra pelo Ígneo começa nos Cárpatos" % Missions.count()
+	cdesc.text = "2 campanhas — %d missões pela guerra pelo Ígneo" % (
+		Missions.count("allied") + Missions.count("soviet"))
 	cdesc.add_theme_font_size_override("font_size", 13)
 	cdesc.add_theme_color_override("font_color", MUTED)
 	cdesc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -321,41 +340,63 @@ func _build_campaign_page() -> Control:
 	v.add_theme_constant_override("separation", 10)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	var head := Label.new()
-	head.text = "CAMPANHA"
-	head.add_theme_font_size_override("font_size", 26)
-	head.add_theme_color_override("font_color", ACCENT)
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(head)
+	_camp_head = Label.new()
+	_camp_head.add_theme_font_size_override("font_size", 24)
+	_camp_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_camp_head)
 
-	var prog := Label.new()
-	prog.text = "Missões concluídas: %d/%d" % [
-		maxi(0, Missions.progress() + 1), Missions.count()]
-	prog.add_theme_font_size_override("font_size", 13)
-	prog.add_theme_color_override("font_color", MUTED)
-	prog.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(prog)
+	_camp_prog = Label.new()
+	_camp_prog.add_theme_font_size_override("font_size", 13)
+	_camp_prog.add_theme_color_override("font_color", MUTED)
+	_camp_prog.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_camp_prog)
 
 	var gap0 := Control.new()
 	gap0.custom_minimum_size = Vector2(0, 6)
 	v.add_child(gap0)
 
-	for i in Missions.count():
-		var unlocked: bool = Missions.is_unlocked(i)
-		var done: bool = i <= Missions.progress()
-		var label := "%d. %s" % [i + 1, str(Missions.at(i)["title"])]
-		if done:
-			label += "   ✓"
-		elif not unlocked:
-			label = "%d.  — bloqueada —" % (i + 1)
-		var b := _button(label, 420, 46)
-		b.disabled = not unlocked
-		if unlocked:
-			var idx := i
-			b.pressed.connect(func():
-				_selected = idx
-				_show_brief())
+	_camp_list = VBoxContainer.new()
+	_camp_list.add_theme_constant_override("separation", 8)
+	v.add_child(_camp_list)
+
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	v.add_child(gap)
+
+	var back := _button("Voltar", 320, 44)
+	back.pressed.connect(_show_factions)
+	v.add_child(back)
+	return v
+
+
+## Página de escolha de facção (M16): Aliados × Soviéticos.
+func _build_factions_page() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	var head := Label.new()
+	head.text = "ESCOLHA A CAMPANHA"
+	head.add_theme_font_size_override("font_size", 26)
+	head.add_theme_color_override("font_color", ACCENT)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(head)
+
+	for c in Missions.campaigns():
+		var b := _button(str(c["title"]).to_upper(), 460, 56)
+		b.add_theme_color_override("font_color", Color(str(c["accent"])))
+		var camp_id := str(c["id"])
+		b.pressed.connect(func():
+			_selected_camp = camp_id
+			_show_campaign())
 		v.add_child(b)
+
+		var d := Label.new()
+		d.text = "%s · %d missões" % [str(c["subtitle"]), Missions.count(str(c["id"]))]
+		d.add_theme_font_size_override("font_size", 13)
+		d.add_theme_color_override("font_color", MUTED)
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(d)
 
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 8)
@@ -365,6 +406,39 @@ func _build_campaign_page() -> Control:
 	back.pressed.connect(_show_main)
 	v.add_child(back)
 	return v
+
+
+func _show_campaign() -> void:
+	_hide_all_pages()
+	var c := Missions.campaign(_selected_camp)
+	_camp_head.text = "CAMPANHA — " + str(c["title"]).to_upper()
+	_camp_head.add_theme_color_override("font_color", Color(str(c["accent"])))
+	_camp_prog.text = "Missões concluídas: %d/%d" % [
+		maxi(0, Missions.progress(_selected_camp) + 1),
+		Missions.count(_selected_camp)]
+	_rebuild_camp_list()
+	_page_camp.visible = true
+
+
+func _rebuild_camp_list() -> void:
+	for child in _camp_list.get_children():
+		child.queue_free()
+	for i in Missions.count(_selected_camp):
+		var unlocked: bool = Missions.is_unlocked(_selected_camp, i)
+		var done: bool = i <= Missions.progress(_selected_camp)
+		var label := "%d. %s" % [i + 1, str(Missions.at(_selected_camp, i)["title"])]
+		if done:
+			label += "   ✓"
+		elif not unlocked:
+			label = "%d.  — bloqueada —" % (i + 1)
+		var b := _button(label, 440, 44)
+		b.disabled = not unlocked
+		if unlocked:
+			var idx := i
+			b.pressed.connect(func():
+				_selected = idx
+				_show_brief())
+		_camp_list.add_child(b)
 
 
 func _build_brief_page() -> Control:
@@ -404,6 +478,7 @@ func _build_brief_page() -> Control:
 	var go := _button("Iniciar missão", 340, 48)
 	go.pressed.connect(func():
 		GameState.mode = "campaign"
+		GameState.campaign = _selected_camp
 		GameState.mission_index = _selected
 		_start_game())
 	v.add_child(go)
@@ -414,14 +489,9 @@ func _build_brief_page() -> Control:
 	return v
 
 
-func _show_campaign() -> void:
-	_hide_all_pages()
-	_page_camp.visible = true
-
-
 func _show_brief() -> void:
 	_hide_all_pages()
-	var m := Missions.at(_selected)
+	var m := Missions.at(_selected_camp, _selected)
 	_page_brief.get_node("BriefTitle").text = "MISSÃO %d — %s" % [
 		_selected + 1, str(m["title"])]
 	_page_brief.get_node("BriefBody").text = str(m["briefing"])
@@ -433,10 +503,17 @@ func _show_brief() -> void:
 	_page_brief.visible = true
 
 
+func _show_factions() -> void:
+	_hide_all_pages()
+	_page_factions.visible = true
+
+
 func _hide_all_pages() -> void:
 	_page_intro.visible = false
 	_page_main.visible = false
 	_page_diff.visible = false
+	_page_factions.visible = false
+	_page_factions.visible = false
 	_page_camp.visible = false
 	_page_brief.visible = false
 
