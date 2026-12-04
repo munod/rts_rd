@@ -604,6 +604,7 @@ Escada verificada: 1º veículo 397 > 248 > 201 s; renda 1804 < 2577 <
 | `RTS_CAMPAIGN=1 RTS_MISSION={1..6}` + `RTS_CAMPAIGN=soviet RTS_MISSION=1` | **7/7** `[MISSION] vitória` — `allied → 0..5`, `soviet → 0` |
 | `RTS_SMOKE=1` | **39/39 PASS** |
 | capturas (janela) | `camp_factions.png`, `camp_list_allied.png`, `camp_list_soviet.png` |
+| playtest humano | **aprovado** ("tudo parece funcionar bem") — Pacto Oriental jogado até a vitória em "Ofensiva Congelada", `progresso soviet → 0`, 0 erros em runtime |
 
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do

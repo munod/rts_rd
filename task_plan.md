@@ -265,6 +265,9 @@ lore; não depende de netcode nem de novos créditos SpriteCook).
 - [x] Aceite: **7/7 missões** com `[MISSION] vitória` headless
       (`allied → 0..5`, `soviet → 0`), smoke **39/39**, capturas
       `camp_factions/camp_list_allied/camp_list_soviet.png` (janela)
+- [x] **Playtest humano aprovado (2026-12-04)**: "tudo parece funcionar
+      bem" — rota Pacto Oriental jogada até a vitória em "Ofensiva
+      Congelada" (`progresso soviet → 0` salvo), sem erros em runtime
 - [ ] Próximos lotes: Aliados 7–14 e Soviéticos 2–14
 
 ## Verificação automatizada
