@@ -45,8 +45,9 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
   Red Alert — **duas campanhas** (Coalizão Ocidental × Pacto Oriental) com
   progresso independente, escolha de facção no menu (jogar de soviético
   funciona), listas com desbloqueio em sequência, briefings com lore e
-  debriefing no fim; **7 missões no lote inicial** (Aliados 1–6 +
-  Soviético 1 · meta 14+14); `MissionController` avalia objetivos
+  debriefing no fim; **28 missões no total (14 + 14, meta do Red Alert)**
+  com 5 tipos de objetivo (`destroy`/`protect`/`survive_waves`/
+  `survive_time`/`reach`); `MissionController` avalia objetivos
   `destroy`/`protect`/`survive_waves` (primários e secundários) e o
   progresso é garantido por QUALQUER caminho de fim de partida;
   painel de OBJETIVOS na HUD e "Próxima missão" na tela de fim
