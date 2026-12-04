@@ -159,6 +159,19 @@ Status: **complete**
       observável) — mesma intenção tática, implementação melhor
 Status: **complete**
 
+### M13 — Modo Sobrevivência ✅ (sessão 6/7)
+- [x] `SurvivalController` (`scripts/systems/survival.gd`): ondas crescentes
+      da borda leste (1ª em 60 s, intervalo decrescente, roster evolui)
+- [x] Upgrade 3-de-5 entre ondas (dano/velocidade/energia/créditos/reparo),
+      painel com timeout de 20 s; headless auto-escolhe
+- [x] Menu "Sobrevivência" ao lado de "Jogar" + `RTS_SURVIVAL=1`
+      (+ `RTS_SURVTEST=1` = auto-teste do ciclo onda→limpa→upgrade)
+- [x] HUD de status (onda/score/próxima); pontuação por baixada
+- [x] Aceite: partida completa headless (derrota do jogador passivo aos 157 s),
+      auto-teste `SVTEST RESULTADO wave=3 score=510 pow=100`,
+      `docs/img/menu_main.png`, smoke 36/36
+Status: **complete**
+
 ## Verificação automatizada
 | Teste | Comando | Status |
 |---|---|---|

@@ -7,6 +7,7 @@ var build: BuildSystem
 var input_ctl: InputController
 var hud: Hud
 var ai: AIController
+var survival: SurvivalController
 
 
 func _ready() -> void:
@@ -14,6 +15,9 @@ func _ready() -> void:
 	# zera estado de partida anterior (restart/menu): sem isso game_finished
 	# ficava true para sempre e a IA morria depois do "Reiniciar"
 	game.reset_match()
+	# RTS_SURVIVAL=1 força o modo Sobrevivência fora do menu (testes)
+	if OS.get_environment("RTS_SURVIVAL") != "":
+		game.mode = "survival"
 	game.setup_players(Content.FACTION_ALLIED)
 
 	world = World.new()
@@ -33,11 +37,14 @@ func _ready() -> void:
 	add_child(build)
 	build.setup()
 
-	ai = AIController.new()
-	ai.game = game
-	ai.world = world
-	ai.build = build
-	add_child(ai)
+	# M13: no Sobrevivência não existe IA macro — as ondas são do
+	# SurvivalController (a base inimiga continua como alvo estático)
+	if game.mode != "survival":
+		ai = AIController.new()
+		ai.game = game
+		ai.world = world
+		ai.build = build
+		add_child(ai)
 
 	input_ctl = InputController.new()
 	input_ctl.game = game
@@ -64,6 +71,15 @@ func _ready() -> void:
 	world.check_victory()
 	if DisplayServer.get_name() != "headless":
 		AudioManager.set_ambience("amb_wind")
+
+	# M13: Sobrevivência — controlador de ondas + upgrade entre ondas
+	if game.mode == "survival":
+		survival = SurvivalController.new()
+		survival.main = self
+		survival.game = game
+		survival.world = world
+		add_child(survival)
+		hud.survival = survival
 
 	if OS.get_environment("RTS_SMOKE") == "1":
 		var smoke: Node = SmokeTest.new()

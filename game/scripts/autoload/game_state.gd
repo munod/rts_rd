@@ -33,6 +33,14 @@ var power_route := 0
 var _sab_timer := 0.0
 var _sab_cd := 0.0
 var _sab_target := 1
+## M13 — modo de partida (menu define antes de iniciar) e estado da
+## Sobrevivência (ondas, pontuação e upgrades acumulativos).
+var mode := "skirmish"
+var surv_wave := 0
+var surv_score := 0
+var surv_damage := 1.0
+var surv_speed := 1.0
+var surv_power := 0
 
 # ---------------------------------------------------------------------------
 # Dificuldade (GDD 07 §7) + métricas de partida (M9)
@@ -134,6 +142,12 @@ func reset_match() -> void:
 	power_route = 0
 	_sab_timer = 0.0
 	_sab_cd = 0.0
+	# M13: estado da Sobrevivência zerado (o mode é do menu, não zera aqui)
+	surv_wave = 0
+	surv_score = 0
+	surv_damage = 1.0
+	surv_speed = 1.0
+	surv_power = 0
 	_match_active = true
 	for i in control_groups.size():
 		control_groups[i] = []
@@ -303,6 +317,9 @@ func power_of(pid: int) -> Dictionary:
 				produced += d.power
 			else:
 				consumed += -d.power
+	# M13: bônus de energia dos upgrades da Sobrevivência (só do jogador)
+	if pid == HUMAN_PLAYER and surv_power > 0:
+		produced += surv_power
 	# M12: blecaute de sabotagem zera a GERAÇÃO do alvo (déficit = 100%;
 	# a demanda continua contando, senão deficit viraria 0 por consumed=0)
 	if sabotaged(pid):

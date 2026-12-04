@@ -714,6 +714,10 @@ func perform_attack(attacker, target, weapon: String, damage: float, splash: flo
 		fx.spawn_hit(target.position)
 	AudioManager.play_sfx(_shot_sound(weapon))
 
+	# M13: bônus de dano dos upgrades da Sobrevivência
+	if attacker.owner_id == 0 and game.surv_damage != 1.0:
+		damage *= game.surv_damage
+
 	target.take_damage(damage, weapon, attacker)
 
 	if splash > 0.0:
@@ -827,6 +831,9 @@ func on_unit_died(unit) -> void:
 		AudioManager.play_sfx("explode_small", 0.0, 0.1)
 	if camera != null:
 		camera.shake(1.5 if unit.def.is_infantry else 2.5)
+	# M13: pontuação da Sobrevivência (inimigos abatidos valem seu custo/10)
+	if game.mode == "survival" and unit.owner_id == 1:
+		game.surv_score += maxi(10, int(unit.def.cost / 10))
 	if OS.get_environment("RTS_DEBUG") == "1":
 		print("[MORTE] %s (dono %d) em %.1f,%.1f hp=%.0f" % [
 			unit.def.id, unit.owner_id, unit.position.x, unit.position.y, unit.hp])

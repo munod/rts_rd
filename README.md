@@ -2,7 +2,8 @@
 
 **Protocolo 96** — RTS 2D top-down inspirado em **Command & Conquer: Red
 Alert** (Westwood, 1996), feito em **Godot 4.7** com pixel art. Skirmish 1v1
-contra uma IA: economia de Ígneo, construção de base com fila única e energia
+contra uma IA **ou modo Sobrevivência** (ondas crescentes + upgrades entre
+elas): economia de Ígneo, construção de base com fila única e energia
 elétrica, combate com sistema de armaduras e duas facções assimétricas.
 
 > **Lore:** 1956. Sem bombas atômicas — a Europa é dividida pelas veias de
@@ -27,7 +28,8 @@ godot --path game
 ```
 
 Abre o **menu** (intro do Protocolo 96 → *Iniciar* → *Jogar* → escolha da
-dificuldade Fácil/Normal/Difícil → partida).
+dificuldade Fácil/Normal/Difícil → partida) ou **Sobrevivência**
+(ondas crescentes + upgrade a cada onda limpa).
 
 Para pular o menu (testes, depuração):
 
@@ -90,7 +92,7 @@ game/
     ├── world/         grid, camera, world, ore_layer, ghost_layer
     ├── units/         unit (FSM + combate + coleta)
     ├── buildings/     building (construção, produção, defesa)
-    ├── systems/       build_system, input_controller
+    ├── systems/       build_system, input_controller, survival (M13)
     ├── ai/            ai_controller (parâmetros de dificuldade)
     ├── ui/            menu, hud
     └── tests/         smoke_test, repro_spin, repro_combat
@@ -116,6 +118,9 @@ muda o jogo sem tocar em lógica.
 | `RTS_SHOT=/caminho.png` | captura um frame da partida e fecha |
 | `RTS_MENU_SHOT=/caminho.png` | captura uma tela do menu e fecha (o menu não auto-inicia com esta env) |
 | `RTS_MENU_PAGE=diff` | abre o menu direto na página de dificuldade (capturas) |
+| `RTS_MENU_PAGE=main` | abre o menu sem a intro — 2 modos visíveis (capturas) |
+| `RTS_SURVIVAL=1 …` | partida no **modo Sobrevivência** (ondas + upgrades) fora do menu |
+| `RTS_SURVIVAL=1 RTS_SURVTEST=1 …` | auto-teste: limpa as ondas na hora, aplica upgrades e fecha com `[SVTEST] RESULTADO` |
 | `RTS_SMOKE=1 …` | roda a suíte de testes (36 verificações) e fecha |
 | `--write-movie <arq>.avi --fixed-fps 60` | grava vídeo determinístico (movie maker do Godot); converter com `ffmpeg -i a.avi -c:v libx264 a.mp4` |
 
@@ -142,7 +147,8 @@ Guia de leitura do log: [`docs/10-debug.md`](docs/10-debug.md).
 | M0 GDD | ✅ |
 | M1–M7 vertical slice | ✅ |
 | M8 arte (sprites) | ✅ unidades, construções, terreno, ícones |
-| M8 **áudio e efeitos** | ⏳ nada de som ainda |
+| M8 **áudio e efeitos** | ✅ 20 SFX procedurais + 10 vozes da EVA (Kokoro) + VFX — ver `audio-assets.json` |
+| **Ciclo Protocolo 96** (plano: [`docs/plano-ciclo-protocolo96.md`](docs/plano-ciclo-protocolo96.md)) | ✅ M10 identidade · M11 QoL/juice · M12 energia tática+blecaute · M13 sobrevivência · ⏳ M14 personalidade |
 | M9 balanceamento + 3 dificuldades | 🟡 dificuldades e métricas prontas; tuning fino pendente |
 | Fase 2 (naval, aéreo, campanha, superarmas, multiplayer, formação dinâmica com líder) | ⏳ |
 

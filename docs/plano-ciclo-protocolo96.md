@@ -127,12 +127,26 @@ smoke 33/33, `task_plan.md` e `progress.md` atualizados.
 
 ---
 
-## M13 — Modo Sobrevivência
+## M13 — Modo Sobrevivência ✅
 
-- [ ] Hordas progressivas reaproveitando o sistema de ondas da IA
-- [ ] **Upgrades aleatórios** entre ondas
-- [ ] Entrada no menu principal (ao lado de "Jogar") + pontuação/onda máxima
-- [ ] Aceite: partida completa headless do início ao fim; menu com 2 modos
+- [x] **`SurvivalController`** (`scripts/systems/survival.gd`): 1ª onda aos
+      60 s, intervalo que encolhe (45 s − 1,5×onda, mín. 25 s; Fácil +15 s /
+      Difícil −10 s), tamanho `3 + 2×onda` (máx. 26), roster por faixa de
+      onda (fuzileiro/rocket → leve → médio → pesado), spawn na borda
+      leste, ataque em formação à base do jogador
+- [x] **Upgrades entre ondas**: onda limpa → painel com **3 de 5** opções
+      (Munição perfurante +15% dano · Motores reforçados +12% velocidade ·
+      Rede reforçada +100 MW · Bônus de guerra +$700 · Reparo de campo);
+      timeout de 20 s escolhe a 1ª; **headless escolhe automático**
+- [x] **Menu**: botão "Sobrevivência" ao lado de "Jogar"
+      (`RTS_MENU_PAGE=main` captura a página); `RTS_SURVIVAL=1` para testes
+- [x] Sem IA macro no modo (a base inimiga permanece como alvo);
+      HUD "SOBREVIVÊNCIA · onda N · score N · próxima em Ns"
+- [x] Pontuação por baixada (custo/10) em `GameState.surv_score`
+- [x] Aceite: partida completa headless (ondas 1–3 → derrota do jogador
+      passivo aos 157 s = caminho "fim" exercitado) + auto-teste
+      `RTS_SURVTEST=1` (onda limpa → upgrade `credits`/`power` → score 510 →
+      quit) + captura `docs/img/menu_main.png` + smoke 36/36
 
 ---
 

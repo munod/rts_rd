@@ -56,6 +56,9 @@ var build_buttons: Dictionary = {}
 var unit_buttons: Dictionary = {}
 var _low_power := false
 var _shown_credits := -1.0
+## M13: controlador da Sobrevivência (main.gd injeta) e seu indicador.
+var survival = null
+var surv_label: Label = null
 
 
 func _ready() -> void:
@@ -81,6 +84,15 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	_full_rect(root)
+
+	# M13: indicador do modo Sobrevivência (canto superior esquerdo)
+	if game.mode == "survival":
+		surv_label = Label.new()
+		surv_label.add_theme_font_size_override("font_size", 18)
+		surv_label.add_theme_color_override("font_color", Color("#FFD54F"))
+		surv_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		surv_label.position = Vector2(12, 8)
+		root.add_child(surv_label)
 
 	# --- sidebar ---------------------------------------------------------
 	side = Panel.new()
@@ -377,6 +389,16 @@ func _process(delta: float) -> void:
 	else:
 		_shown_credits += diff * minf(1.0, delta * 6.0)
 	credits_label.text = "%d" % int(round(_shown_credits))
+
+	# M13: status da Sobrevivência (onda, pontuação, próxima onda/upgrade)
+	if surv_label != null and survival != null:
+		var txt := "SOBREVIVÊNCIA · onda %d · score %d" % [
+			game.surv_wave, game.surv_score]
+		if survival._pending:
+			txt += "  ·  ESCOLHA UM UPGRADE!"
+		else:
+			txt += "  ·  próxima em %ds" % int(maxf(0.0, survival.next_in))
+		surv_label.text = txt
 
 	if msg_timer > 0.0:
 		msg_timer -= delta

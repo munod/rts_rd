@@ -29,6 +29,10 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
   Produção) na power bar, **sabotagem de rede** com blecaute de 12 s na IA
   ($750, recarga 60 s), IA que se recolhe sob blecaute, GDD 03 §6.4 e
   voice-line da EVA "Sabotagem executada"
+- **Modo Sobrevivência (M13):** ondas crescentes da borda leste, escolha de
+  upgrade 3-de-5 entre ondas (dano/velocidade/energia/créditos/reparo),
+  HUD de status, pontuação e botão no menu — testável de ponta a ponta com
+  `RTS_SURVIVAL=1` + `RTS_SURVTEST=1`
 - **Fix:** `RTS_SHOT` salvava a captura mas não fechava o jogo
 - **Identidade Protocolo 96 (M10):** nome definitivo, intro de 1956 no menu,
   Ígneo na UI, lore no GDD (Coalizão Ocidental × Pacto Oriental)
@@ -37,7 +41,7 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ### Planejado (restante do ciclo)
 
 Ver [`docs/plano-ciclo-protocolo96.md`](docs/plano-ciclo-protocolo96.md):
-M13 modo sobrevivência · M14 personalidade das unidades · trilha (música).
+M14 personalidade das unidades · trilha (música) · M9 tuning fino.
 
 ## [0.1.0] — 2026-12-03
 

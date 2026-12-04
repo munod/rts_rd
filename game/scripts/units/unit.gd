@@ -266,7 +266,11 @@ func _move_tick(delta: float) -> void:
 	var goal := path[path_index]
 	var to := goal - position
 	var dist := to.length()
-	var step := def.speed * Grid.CELL * delta
+	var speed := def.speed
+	# M13: upgrade "Motores reforçados" (Sobrevivência) — afeta só o jogador
+	if owner_id == 0 and game != null and game.surv_speed != 1.0:
+		speed *= game.surv_speed
+	var step := speed * Grid.CELL * delta
 
 	# Tolerância de chegada INDEPENDENTE do frame-rate.
 	# Antes era `dist <= step` (= vel*16*delta): a 60 fps dava 1,07 px, ou

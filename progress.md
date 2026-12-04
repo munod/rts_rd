@@ -380,9 +380,35 @@ episódios de órbita 7,2 → 4,5 (**−37%**).
 | `RTS_SMOKE=1` | **36/36 PASS** — `rota_limiares`, `sabotagem_ativa` (déficit 1,00, saldo −$750), `sabotagem_recarga` |
 | Bug encontrado pelo teste | gate de sabotagem zerava `consumed` junto → déficit virava 0 (ratio 1,0 pior ainda); corrigido para zerar só a geração |
 
-### ⏳ Próximo (M13 — Modo Sobrevivência)
-Hordas progressivas reaproveitando a onda da IA + upgrades aleatórios entre
-ondas, entrada no menu, pontuação/onda máxima. Depois: M14 personalidade.
+### ✅ M13 — Modo Sobrevivência (sessões 6–7)
+- **`SurvivalController`** (`scripts/systems/survival.gd`): 1ª onda aos 60 s;
+  intervalo `max(25, 45 − 1,5×onda)` s ajustado pela dificuldade; tamanho
+  `3 + 2×onda` (máx. 26); roster evolui por faixa (fuzileiro/rocket →
+  leve → médio → pesado); spawn na **borda leste**; ataque em formação à
+  primeira construção do jogador.
+- **Upgrade entre ondas** (3 de 5): Munição perfurante (+15% dano),
+  Motores reforçados (+12% vel.), Rede reforçada (+100 MW), Bônus de guerra
+  (+$700), Reparo de campo. Painel com timeout de 20 s; **headless escolhe
+  automático** (testes). Efeitos via `GameState.surv_*` com hooks em
+  `perform_attack` (dano), `_move_tick` (velocidade) e `power_of` (energia).
+- **Integração**: botão "Sobrevivência" no menu (ao lado de "Jogar"),
+  `RTS_SURVIVAL=1` força o modo, HUD "SOBREVIVÊNCIA · onda/score/próxima",
+  sem IA macro no modo, pontuação por baixada (custo/10).
+- **Capturas**: `docs/img/menu_main.png` (2 modos; novo atalho
+  `RTS_MENU_PAGE=main`).
+
+### 🧪 Verificação (M13)
+| Teste | Resultado |
+|---|---|
+| import + `--check-only` | 0 erros (1 corrigido: `:=` com Variant em `mine`) |
+| `RTS_SMOKE=1` (skirmish) | **36/36 PASS** |
+| partida completa `RTS_SURVIVAL=1` (60k frames) | ondas 1–3 nasceram, combate na base, **derrota do jogador passivo aos 157 s** (caminho "fim" exercitado), 0 erros |
+| auto-teste `RTS_SURVIVAL=1 RTS_SURVTEST=1` | `[SVTEST] RESULTADO wave=3 score=510 dmg=1.00 spd=1.00 pow=100` — ciclo onda→limpa→upgrade→próxima funcionou (upgrades `credits` e `power` sorteados e aplicados) |
+
+### ⏳ Próximo (M14 — Personalidade das unidades)
+Veterania (XP + insígnia), barks (usa a base de áudio do M8) e 2–3 traços
+leves por seed determinística (só pesos em modo autônomo; comando explícito
+sempre vence). Depois: M9 tuning fino + onboarding 60 s (paralelo).
 
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do

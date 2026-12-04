@@ -28,6 +28,7 @@ proteja suas usinas e esmague o comando inimigo."""
 const AUTO_ENVS := [
 	"RTS_SMOKE", "RTS_REPRO", "RTS_REPRO_COMBAT", "RTS_REPRO_SHOTS",
 	"RTS_DEBUG", "RTS_PATHLOG", "RTS_AUTOBASE", "RTS_SHOT", "RTS_DIFFICULTY",
+	"RTS_SURVIVAL",
 ]
 
 var _page_intro: Control
@@ -47,8 +48,12 @@ func _ready() -> void:
 		# própria cena que está sendo trocada
 		call_deferred("_start_game")
 	# RTS_MENU_PAGE=diff abre direto na página de dificuldade (capturas)
+	# RTS_MENU_PAGE=main mostra o menu sem a intro (2 modos visíveis)
 	if OS.get_environment("RTS_MENU_PAGE") == "diff":
 		_show_difficulty()
+	elif OS.get_environment("RTS_MENU_PAGE") == "main":
+		_page_intro.visible = false
+		_page_main.visible = true
 
 
 ## Captura do menu (RTS_MENU_SHOT=/caminho.png): o ambiente do teste é
@@ -178,6 +183,23 @@ func _build_main_page() -> Control:
 	play.pressed.connect(_show_difficulty)
 	v.add_child(play)
 
+	var surv := _button("Sobrevivência")
+	surv.pressed.connect(func():
+		GameState.mode = "survival"
+		_start_game())
+	v.add_child(surv)
+
+	var sdesc := Label.new()
+	sdesc.text = "Ondas crescentes do leste · escolha um upgrade a cada onda limpa"
+	sdesc.add_theme_font_size_override("font_size", 13)
+	sdesc.add_theme_color_override("font_color", MUTED)
+	sdesc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sdesc)
+
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	v.add_child(gap)
+
 	var quit := _button("Sair")
 	quit.pressed.connect(func(): get_tree().quit())
 	v.add_child(quit)
@@ -227,6 +249,7 @@ func _add_difficulty(parent: VBoxContainer, key: String, label: String, desc: St
 	var b := _button(text)
 	b.pressed.connect(func():
 		GameState.set_difficulty(key)
+		GameState.mode = "skirmish"   # "Jogar" sempre volta ao 1v1 vs IA
 		_start_game())
 	parent.add_child(b)
 
