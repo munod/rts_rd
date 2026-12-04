@@ -7,16 +7,30 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
-### Planejado
+### Adicionado
 
-Ciclo "Protocolo 96" — ver [`docs/plano-ciclo-protocolo96.md`](docs/plano-ciclo-protocolo96.md):
+- **Áudio completo (M8) — pipeline 100% local:**
+  - `AudioManager` (autoload): pool de vozes, buses `SFX`/`EVA` com filtro de
+    rádio retrô (band-pass + distorção), limiter no Master
+  - **20 SFX procedurais** determinísticos (`tools/gen_sfx.py`, stdlib, seed
+    fixa): tiros por arma, explosões, UI, construção, alerta de energia
+  - **9 vozes da EVA em PT-BR** (`tools/gen_voice.py`, Kokoro-82M,
+    Apache-2.0): energia baixa, base sob ataque, silos, unidade pronta,
+    construção, ataque inimigo, perda, vitória/derrota
+  - Loop de ambiente (vento) na partida
+  - Manifesto `audio-assets.json` (sha12 + licenças + regeneração)
+  - AudioLDM **recusado** por licença CC-BY-NC (bloqueia publicação)
+- **VFX:** fumaça abaixo de 50% de HP, decals persistentes (cratera com
+  destroços, queimadura) e faíscas na morte de unidades
+- **Identidade Protocolo 96 (M10):** nome definitivo, intro de 1956 no menu,
+  Ígneo na UI, lore no GDD (Coalizão Ocidental × Pacto Oriental)
+- `CHANGELOG.md` e `docs/plano-ciclo-protocolo96.md`
 
-- M10 Identidade Protocolo 96 (nome, intro de 1956, Ígneo)
-- M8 Áudio + VFX (pipeline local: Kokoro, Stable Audio Open, síntese procedural)
-- M11 QoL + juice de UI
-- M12 Energia tática + blecaute
-- M13 Modo Sobrevivência
-- M14 Personalidade das unidades (veterania, barks, traços leves)
+### Planejado (restante do ciclo)
+
+Ver [`docs/plano-ciclo-protocolo96.md`](docs/plano-ciclo-protocolo96.md):
+M11 QoL/juice · M12 energia tática + blecaute · M13 modo sobrevivência ·
+M14 personalidade das unidades · trilha (música).
 
 ## [0.1.0] — 2026-12-03
 

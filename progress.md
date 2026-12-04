@@ -301,11 +301,44 @@ episódios de órbita 7,2 → 4,5 (**−37%**).
 | `RTS_MENU_SHOT` (intro) | `docs/img/menu_intro.png` ✅ |
 | `RTS_MENU_SHOT` + `RTS_MENU_PAGE=diff` | `docs/img/menu_diff.png` ✅ |
 
-### ⏳ Próximo (M8 — áudio/VFX)
-`tools/gen_voice.py` (Kokoro) → WAVs EVA; buses `SFX`/`EVA` (rádio via
-`AudioEffectFilter`+`Distortion`); ~15–20 SFX procedurais no editor; 2–3
-ambiências via Stable Audio Open; manifesto `audio-assets.json`; explosões e
-fumaça no `FxLayer`.
+### ✅ M8 — Áudio + VFX (mesma sessão)
+
+**Pipeline de áudio 100% local, decidido na pesquisa:**
+
+| Camada | Ferramenta | Licença | Resultado |
+|---|---|---|---|
+| SFX de combate/UI | `tools/gen_sfx.py` (síntese procedural, seed fixa) | código próprio | **20 WAVs** 44,1 kHz |
+| Vozes da EVA | `tools/gen_voice.py` + **Kokoro-82M** (CPU, `pf_dora` pt-br) | **Apache-2.0** | **9 falas** 24 kHz |
+| Ambiente | loop de vento (procedural, sem emenda) | código próprio | 4 s em loop |
+| ~~AudioLDM~~ | ~~text-to-sfx~~ | ❌ CC-BY-NC | **recusado** (bloqueia publicação) |
+
+- **`AudioManager`** (autoload): pool de 12 `AudioStreamPlayer` (anti-empilhamento
+  de 50 ms por id), fila de fala EVA (uma por vez), buses `SFX` e `EVA` criados
+  em runtime — `EVA` = band-pass 1,5 kHz + distorção = **rádio retrô** — e
+  **limiter no Master** (N tiros simultâneos não clipam; medido: 2 amostras em
+  120 mil antes do limiter).
+- **Hooks:** tiro por arma em `world.perform_attack`; explosão (unidade →
+  `explode_small`, prédio → `explode_big`); construção/prédio place; seleção;
+  cliques da sidebar; erro de build; **energia baixa** (borda de estado em
+  `_refresh`); EVA: base sob ataque, ataque inimigo, silos, unidade pronta,
+  construção, perda, vitória/derrota.
+- **VFX novos:** fumaça abaixo de 50% HP (unidade e prédio, `FxLayer`), **decals
+  persistentes** no chão (cratera com destroços / queimadura; máx. 40, FIFO),
+  faíscas na morte de unidade.
+- **Manifesto `audio-assets.json`** — sha12 + duração de cada WAV, modelo,
+  licença e comando de regeneração (auditoria igual à dos sprites).
+
+### 🧪 Verificação (M8)
+| Teste | Resultado |
+|---|---|
+| import | 0 erros |
+| `RTS_SMOKE=1` | **33/33 PASS**, `[AUDIO] 20 sfx, 9 vozes` |
+| filme de combate 15 s (`--write-movie` + `RTS_REPRO_COMBAT`) | trilha de áudio PCM no AVI; `volumedetect`: mean −17,8 dB, máx 0 dB (2/120000 amostras clipadas → limiter adicionado) |
+
+### ⏳ Próximo (M11 — QoL + juice de UI)
+Fila visual (preenchimento + contador x3), tooltips (custo/MW/requisito),
+névoa com borda suave (shader), sombra projetada, screen shake, créditos
+animados. Depois: M12 energia tática → M13 sobrevivência → M14 personalidade.
 
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do

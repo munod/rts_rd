@@ -67,18 +67,28 @@ smoke 33/33, `task_plan.md` e `progress.md` atualizados.
 
 ### Entregas
 
-- [ ] `tools/gen_voice.py` — vozes PT-BR ("Energia baixa", "Base sob ataque",
-      "Ígneo esgotado") + barks de unidade
-- [ ] Buses de áudio: `SFX` (limites/volume) e `EVA` (rádio retrô)
-- [ ] ~15–20 SFX procedurais: tiros por tipo de arma, explosão, clique de UI,
-      construção, alerta, seleção
-- [ ] 2–3 ambientes via Stable Audio Open (script em `tools/`)
-- [ ] Manifesto `audio-assets.json` (prompt/seed/modelo p/ auditoria)
-- [ ] VFX: explosões animadas no `FxLayer`, fumaça abaixo de 50% HP,
-      destroços persistentes no terreno
-- [ ] Identidade sonora por facção: diesel/secos (Aliados) × arcos/zumbido
-      (Soviéticos)
-- [ ] Aceite: som em cada evento de combate; smoke verde
+- [x] `tools/gen_voice.py` — vozes PT-BR ("Energia baixa", "Base sob ataque",
+      "Silos necessários"…) — 9 falas, voz `pf_dora`
+- [x] Buses de áudio: `SFX` (pool de 12, anti-spam 50 ms) e `EVA`
+      (band-pass 1,5 kHz + distorção = rádio retrô) + limiter no Master
+- [x] 20 SFX procedurais (`tools/gen_sfx.py`, seed fixa): tiros por arma,
+      explosões, cliques, construção, alerta de energia, venda/reparo
+- [x] Ambiente: loop de vento sem emenda (procedural; os outros 2 loops —
+      zumbido elétrico e diesel — estão gerados e disponíveis em
+      `game/assets/audio/sfx/`)
+- [x] Manifesto `audio-assets.json` (sha12/duração/modelo/licença)
+- [x] VFX: fumaça abaixo de 50% HP, decals persistentes (cratera/queimadura,
+      máx. 40), faíscas na morte
+- [x] Identidade sonora por facção: canhão/diesel (Aliados) × tesla/arco
+      (Soviéticos) via som por tipo de arma
+- [x] Aceite: som em cada evento de combate (filme 15 s com trilha de áudio,
+      `volumedetect` mean −17,8 dB); smoke 33/33
+
+### Pendente do M8
+
+- [ ] **Trilha (música)** — fora deste ciclo
+- [ ] (opcional) ambiências geradas por **Stable Audio Open** na RTX 3060 —
+      o loop procedural cobre o caso de uso atual
 
 ---
 

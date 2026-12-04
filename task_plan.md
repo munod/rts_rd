@@ -78,7 +78,7 @@ Status: **complete**
 - [x] Condição de vitória (sem QG e sem produção) + tela de fim
 Status: **complete**
 
-### M8 — Arte & feedback 🟡 (próximo: pipeline de áudio — ver plano)
+### M8 — Arte & feedback 🟡 (sessão 6 — áudio completo, trilha pendente)
 - [x] **Unidades (10)** — SpriteCook, folha 3×3 + soldado rocket
 - [x] **Construções (16)** — SpriteCook, folha 4×4 com style reference
 - [x] Normalização (`tools/normalize_sprites.py`): remove pixels órfãos por
@@ -89,7 +89,20 @@ Status: **complete**
 - [x] Terreno (tileset) e ícones da sidebar — commit `c462599`
       (`world.gd:_bake_terrain()` assa os tiles 16×16; `SpriteBank.icon_texture()`
       alimenta os 31 botões da sidebar)
-- [ ] Explosões/efeitos animados, sons e trilha
+- [x] **Áudio — pipeline 100% local** (sessão 6):
+      `AudioManager` (autoload; pool de 12 vozes, buses `SFX`/`EVA` com
+      band-pass+distorção = rádio retrô, limiter no Master);
+      **20 SFX procedurais** (`tools/gen_sfx.py`, seed fixa, stdlib);
+      **9 vozes EVA PT-BR** (`tools/gen_voice.py`, Kokoro-82M Apache-2.0);
+      loop de ambiente (vento); manifesto **`audio-assets.json`**;
+      AudioLDM **recusado** (CC-BY-NC bloqueia publicação)
+- [x] Hooks de áudio: tiro por arma (rifle/canho/fogueto/tesla/chama/garras),
+      explosão de unidade/prédio, construção, posicionamento, seleção, cliques,
+      erro, energia baixa, EVA (base sob ataque, silos, unidade pronta,
+      ataque inimigo, vitória/derrota)
+- [x] VFX: fumaça abaixo de 50% HP (unidade e prédio), **decals persistentes**
+      (cratera com destroços / queimadura, máx. 40), faíscas na morte
+- [ ] Trilha (música) — pendente
 Status: **in_progress**
 
 ### M9 — Balanceamento 🟡 (sessão 4 — dificuldades e métricas prontas)
