@@ -49,11 +49,16 @@ func _ready() -> void:
 		call_deferred("_start_game")
 	# RTS_MENU_PAGE=diff abre direto na página de dificuldade (capturas)
 	# RTS_MENU_PAGE=main mostra o menu sem a intro (2 modos visíveis)
+	# RTS_MENU_PAGE=opt mostra o overlay de Opções
 	if OS.get_environment("RTS_MENU_PAGE") == "diff":
 		_show_difficulty()
 	elif OS.get_environment("RTS_MENU_PAGE") == "main":
 		_page_intro.visible = false
 		_page_main.visible = true
+	elif OS.get_environment("RTS_MENU_PAGE") == "opt":
+		_page_intro.visible = false
+		_page_main.visible = true
+		Options.open()
 
 
 ## Captura do menu (RTS_MENU_SHOT=/caminho.png): o ambiente do teste é
@@ -199,6 +204,10 @@ func _build_main_page() -> Control:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 8)
 	v.add_child(gap)
+
+	var opts := _button("Opções")
+	opts.pressed.connect(func(): Options.open())
+	v.add_child(opts)
 
 	var quit := _button("Sair")
 	quit.pressed.connect(func(): get_tree().quit())

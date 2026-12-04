@@ -210,6 +210,13 @@ func _build_ui() -> void:
 			u.order_stop())
 	mode_box.add_child(btn_stop)
 
+	# 2ª linha da barra de modo: energia, sabotagem e opções (a 1ª linha
+	# já ocupa ~200 px dos 292 px da sidebar — na 2ª cabem folgados)
+	var mode_row2 := HBoxContainer.new()
+	mode_row2.alignment = BoxContainer.ALIGNMENT_CENTER
+	mode_row2.add_theme_constant_override("separation", 6)
+	side_box.add_child(mode_row2)
+
 	# --- M12: energia tática (rota de prioridade) + sabotagem de rede ------
 	btn_route = Button.new()
 	btn_route.custom_minimum_size = Vector2(74, 26)
@@ -222,7 +229,7 @@ func _build_ui() -> void:
 		"Equilibrado — defesas caem aos 50% de déficit\n" + \
 		"Defesas — torres/radar seguram até 75%, produção sofre ×1,35\n" + \
 		"Produção — construção leva só ×0,65 do déficit, defesas caem aos 25%"
-	mode_box.add_child(btn_route)
+	mode_row2.add_child(btn_route)
 
 	btn_sab = Button.new()
 	btn_sab.text = "Sabotar $%d" % int(Content.SABOTAGE["cost"])
@@ -237,7 +244,14 @@ func _build_ui() -> void:
 		int(Content.SABOTAGE["duration"]) + \
 		"produção lenta), recarga %d s. Custo $%d." % [
 			int(Content.SABOTAGE["cooldown"]), int(Content.SABOTAGE["cost"])]
-	mode_box.add_child(btn_sab)
+	mode_row2.add_child(btn_sab)
+
+	var btn_options := Button.new()
+	btn_options.text = "Opções"
+	btn_options.custom_minimum_size = Vector2(62, 26)
+	btn_options.add_theme_font_size_override("font_size", 11)
+	btn_options.pressed.connect(func(): Options.open())
+	mode_row2.add_child(btn_options)
 
 	# --- painel inferior ---------------------------------------------------
 	bottom = Panel.new()

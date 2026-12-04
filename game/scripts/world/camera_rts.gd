@@ -144,7 +144,10 @@ func _process(delta: float) -> void:
 
 
 ## Treme a câmera (px). Chamado nas mortes — intensidade proporcional.
+## Desligável nas Opções (Tremor de câmera).
 func shake(amount: float) -> void:
+	if not OptionsMenuInstance.shake:
+		return
 	_shake = maxf(_shake, amount)
 
 

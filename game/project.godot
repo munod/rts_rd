@@ -17,6 +17,7 @@ GameState="*res://scripts/autoload/game_state.gd"
 SpriteBank="*res://scripts/autoload/sprite_bank.gd"
 PathLog="*res://scripts/autoload/path_log.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
+Options="*res://scripts/ui/options.gd"
 
 [display]
 

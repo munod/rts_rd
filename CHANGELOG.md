@@ -33,6 +33,10 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
   (Cauteloso/Disciplinado/Agressivo) como peso em alvo autônomo, veterania
   com insígnia (+6% dano/nível) e 4 barks de unidade (seleção/move/ataque/
   sob fogo)
+- **Menu de opções:** overlay com volumes **Geral/Efeitos/Vozes (EVA)/Música**,
+  tremor de câmera e tela cheia — persiste em `user://settings.cfg`, aplica no
+  boot; acessível do menu (**Opções**) e da partida (2ª linha da barra de
+  modo, que também corrigiu o clipping do botão Sabotar)
 - **Onboarding de 60 s (M9):** 5 dicas contextuais que avançam quando o
   jogador faz a ação (10 s de fallback), salvas em `user://onboarding.cfg`
 - **Trilha (M8):** loop procedural escuro de 19,2 s em Am
