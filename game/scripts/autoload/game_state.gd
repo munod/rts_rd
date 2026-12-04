@@ -33,7 +33,7 @@ var power_route := 0
 var _sab_timer := 0.0
 var _sab_cd := 0.0
 var _sab_target := 1
-var _bark_cd := 0.0
+var _bark_last: Dictionary = {}   # cooldown por fala (definido em bark())
 ## M13 — modo de partida (menu define antes de iniciar) e estado da
 ## Sobrevivência (ondas, pontuação e upgrades acumulativos).
 var mode := "skirmish"
@@ -143,7 +143,7 @@ func reset_match() -> void:
 	power_route = 0
 	_sab_timer = 0.0
 	_sab_cd = 0.0
-	_bark_cd = 0.0
+	_bark_last.clear()
 	# M13: estado da Sobrevivência zerado (o mode é do menu, não zera aqui)
 	surv_wave = 0
 	surv_score = 0
@@ -233,15 +233,27 @@ func _process(delta: float) -> void:
 	_storage_warn_cd = maxf(0.0, _storage_warn_cd - delta)
 	_sab_timer = maxf(0.0, _sab_timer - delta)
 	_sab_cd = maxf(0.0, _sab_cd - delta)
-	_bark_cd = maxf(0.0, _bark_cd - delta)
+	for k in _bark_last.keys():
+		_bark_last[k] = maxf(0.0, float(_bark_last[k]) - delta)
 
 
-## M14 — fala curta de unidade ("barks"). Cooldown global: uma formação de
-## 10 unidades não dispara 10 falas — só a primeira manda.
+## M14 — fala curta de unidade ("barks") com cooldown POR FALA (A):
+## "Estamos sob fogo!" não repete a cada hit (8 s), enquanto move/ataque
+## podem voltar em 1,5–2 s. A prioridade de canal (C) fica em
+## AudioManager.play_eva — barks cedem espaço para alertas da EVA.
+const BARK_COOLDOWNS := {
+	"bark_fogo": 8.0,
+	"bark_sim": 1.5,
+	"bark_move": 1.5,
+	"bark_ataque": 2.0,
+}
+
 func bark(id: String) -> void:
-	if _bark_cd > 0.0 or game_finished:
+	if game_finished:
 		return
-	_bark_cd = 1.2
+	if float(_bark_last.get(id, 0.0)) > 0.0:
+		return
+	_bark_last[id] = float(BARK_COOLDOWNS.get(id, 1.5))
 	AudioManager.play_eva(id)
 
 

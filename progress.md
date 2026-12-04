@@ -428,9 +428,20 @@ episódios de órbita 7,2 → 4,5 (**−37%**).
 | Teste | Resultado |
 |---|---|
 | import + `--check-only` | 0 erros |
-| `RTS_SMOKE=1` | **39/39 PASS** — `traito_deterministico` (seq=0 → Cauteloso, função pura recalculada), `veterania_bonus` (vet 2 → ×1,12), `bark_cooldown` (2ª fala não empilha) |
+| `RTS_SMOKE=1` | **39/39 PASS** — `traito_deterministico` (seq=0 → Cauteloso, função pura recalculada), `veterania_bonus` (vet 2 → ×1,12), `bark_cooldown` (fogo 8 s, 2º chamado bloqueado) |
 | sim 300 s (`RTS_DEBUG`) | 0 erros |
 | manifesto | `audio-assets.json`: 20 SFX + 14 vozes |
+
+### 🔧 Ajuste pós-playtest: "Estamos sob fogo!" repetia
+Relato ao jogar Sobrevivência. Diagnóstico: cooldown global de 1,2 s +
+gatilho em **cada dano recebido** = fala a cada 1,2 s sob fogo sustenho.
+Correção **A + C** (decidida com o usuário):
+- **A** — cooldown **por fala** (`GameState.BARK_COOLDOWNS`): fogo 8 s,
+  sim/move 1,5 s, ataque 2 s; decaimento por `_process` em `_bark_last`.
+- **C** — prioridade de canal em `AudioManager.play_eva`: id `bark_*` nunca
+  enfileira e é suprimido por **5 s** após qualquer alerta (`_last_alert`);
+  alerta **interrompe** bark em andamento (`_eva_current`), fila de alerta
+  de no máximo 1.
 
 ### 🏁 Fim do ciclo "Protocolo 96"
 | Entrega | Estado |

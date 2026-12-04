@@ -23,6 +23,12 @@ var _next := 0
 var _last: Dictionary = {}     # id -> Time.get_ticks_msec
 var _eva: AudioStreamPlayer
 var _eva_queue: Array[String] = []
+var _eva_current := ""
+## C — momento do último alerta EVA: barks ficam calados por 5 s depois
+## de um alerta, e alertas sempre interrompem barks (nunca o contrário).
+var _last_alert := -100000
+const EVA_ALERT_GAP_MS := 5000
+const BARK_PREFIX := "bark_"
 var _amb: AudioStreamPlayer
 
 
@@ -64,11 +70,26 @@ func play_sfx(id: String, vol_db := 0.0, pitch_var := 0.05) -> void:
 	p.play()
 
 
-## Fala da EVA (fila — uma por vez; mais curtas interrompem as antigas).
+## Fala da EVA. Barks (id "bark_*") são flavor e NUNCA ocupam o canal de
+## alertas: sem fila, sem interrupção e silêncio de 5 s após qualquer
+## alerta (C). Alertas passam na frente de bark e enfileiram no máx. 1.
 func play_eva(id: String) -> void:
 	if not _voice.has(id):
 		return
+	var now := Time.get_ticks_msec()
+	if id.begins_with(BARK_PREFIX):
+		if now - _last_alert < EVA_ALERT_GAP_MS or _eva.playing:
+			return
+		_start_eva(id)
+		return
+	_last_alert = now
 	if _eva.playing:
+		if _eva_current.begins_with(BARK_PREFIX):
+			# alerta interrompe o bark em andamento
+			_eva.stop()
+			_eva_queue.clear()
+			_start_eva(id)
+			return
 		if _eva_queue.size() >= 1:
 			_eva_queue.pop_front()
 		_eva_queue.append(id)
@@ -102,6 +123,7 @@ func _eva_next() -> void:
 
 
 func _start_eva(id: String) -> void:
+	_eva_current = id
 	_eva.stream = _voice[id]
 	_eva.play()
 

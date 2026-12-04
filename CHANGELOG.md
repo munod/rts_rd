@@ -32,7 +32,14 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Personalidade das unidades (M14):** traços determinísticos
   (Cauteloso/Disciplinado/Agressivo) como peso em alvo autônomo, veterania
   com insígnia (+6% dano/nível) e 4 barks de unidade (seleção/move/ataque/
-  sob fogo) com cooldown global
+  sob fogo)
+
+### Alterado
+
+- **Barks menos repetitivos:** cooldown **por fala** (`bark_fogo` 8 s,
+  demais 1,5–2 s) no lugar do cooldown global de 1,2 s, e **prioridade de
+  canal**: alertas da EVA interrompem barks, barks nunca enfileiram e ficam
+  calados 5 s após qualquer alerta
 - **Modo Sobrevivência (M13):** ondas crescentes da borda leste, escolha de
   upgrade 3-de-5 entre ondas (dano/velocidade/energia/créditos/reparo),
   HUD de status, pontuação e botão no menu — testável de ponta a ponta com

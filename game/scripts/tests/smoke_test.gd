@@ -664,12 +664,16 @@ func s19_personalidade() -> bool:
 		u.vet_mult() > m0 and absf(u.vet_mult() - 1.12) < 0.001,
 		"mult=%.2f (antes %.2f)" % [u.vet_mult(), m0])
 	u.vet = 0
-	# barks: cooldown global existe e é respeitado
-	game.bark("bark_sim")
-	var cd1: float = game._bark_cd
-	game.bark("bark_move")
-	_check("bark_cooldown", cd1 > 0.0 and game._bark_cd <= cd1,
-		"cd=%.2f (2º chamado não deve empilhar)" % game._bark_cd)
+	# barks: cooldown POR FALA — "sob fogo" (8 s) não repete a cada hit
+	game._bark_last.clear()
+	game.bark("bark_fogo")
+	var cd1: float = float(game._bark_last.get("bark_fogo", 0.0))
+	game._bark_last["bark_fogo"] = 3.0
+	game.bark("bark_fogo")   # bloqueado: deve permanecer 3,0 (não resetar p/ 8)
+	var cd2: float = float(game._bark_last.get("bark_fogo", 0.0))
+	_check("bark_cooldown", absf(cd1 - 8.0) < 0.001 and absf(cd2 - 3.0) < 0.001,
+		"cd1=%.1f depois=%.1f (2º chamado bloqueado)" % [cd1, cd2])
+	game._bark_last.clear()
 	return true
 
 
