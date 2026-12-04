@@ -1,7 +1,11 @@
 # 03 — Economia & Energia
 
-> GDD — RTS estilo *Command & Conquer: Red Alert*
-> Documento: 03-economia.md | Versão 0.1 | PT-BR
+> GDD — **Protocolo 96** · RTS estilo *Command & Conquer: Red Alert*
+> Documento: 03-economia.md | Versão 0.2 | PT-BR
+
+**Nome na lore:** o minério do jogo é o **Ígneo** — o cristal de altíssima
+densidade energética descoberto nos Cárpatos. "Minério" aparece nos docs como
+termo genérico de campo; a UI e a narrativa usam **Ígneo**.
 
 ## 1. Visão geral do loop econômico
 
@@ -23,7 +27,7 @@ por prédio — só minério.
 
 ## 2. Recursos
 
-### 2.1 Minério (Ore)
+### 2.1 Ígneo / Minério (Ore)
 - Ocorre em **campos** (clusters de células) perto dos spawn points.
 - Cada célula tem `amount` (inicial 600) e **regenera** `+2/s` até o máximo
   enquanto houver coletor atuando na região (para não favorecer AFK).

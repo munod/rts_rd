@@ -1,11 +1,18 @@
-# Red Alert RTS — vertical slice
+# Protocolo 96 — RTS estilo Red Alert
 
-RTS 2D top-down inspirado em **Command & Conquer: Red Alert** (Westwood, 1996),
-feito em **Godot 4.7** com pixel art. Skirmish 1v1 contra uma IA: economia de
-minério, construção de base com fila única e energia elétrica, combate com
-sistema de armaduras e duas facções assimétricas.
+**Protocolo 96** — RTS 2D top-down inspirado em **Command & Conquer: Red
+Alert** (Westwood, 1996), feito em **Godot 4.7** com pixel art. Skirmish 1v1
+contra uma IA: economia de Ígneo, construção de base com fila única e energia
+elétrica, combate com sistema de armaduras e duas facções assimétricas.
+
+> **Lore:** 1956. Sem bombas atômicas — a Europa é dividida pelas veias de
+> Ígneo, um mineral de altíssima densidade energética. A energia é a única
+> moeda da sobrevivência e o **Protocolo 96** (96ª linha de defesa continental)
+> ordena guerra total por incursões de blindados. Colete o Ígneo, proteja suas
+> usinas e esmague o comando inimigo.
 
 ![Gameplay](docs/img/gameplay.png)
+![Menu — intro do Protocolo 96](docs/img/menu_intro.png)
 
 ---
 
@@ -14,12 +21,13 @@ sistema de armaduras e duas facções assimétricas.
 Requisito: **Godot 4.7.x** (testado na 4.7.2 stable mono).
 
 ```bash
+snap run godot-4 --path game     # nesta máquina (snap godot-4 4.7.2)
+# ou, com o binário no PATH:
 godot --path game
 ```
 
-Abre o **menu principal** → *Jogar* → escolha da dificuldade
-(Fácil/Normal/Difícil) → partida. Nesta máquina o binário também existe no
-snap (`snap run godot-4 --path game`) — ambos funcionam.
+Abre o **menu** (intro do Protocolo 96 → *Iniciar* → *Jogar* → escolha da
+dificuldade Fácil/Normal/Difícil → partida).
 
 Para pular o menu (testes, depuração):
 
@@ -72,7 +80,7 @@ godot --path game res://scenes/main.tscn    # direto na partida, dificuldade Nor
 docs/                  GDD (9 documentos) + screenshots + logs de diagnóstico
 game/
 ├── project.godot
-├── scenes/menu.tscn   menu principal (título → dificuldade → partida)
+├── scenes/menu.tscn   menu (intro 1956 → jogar → dificuldade → partida)
 ├── scenes/main.tscn
 ├── assets/
 │   └── sprites/       units/, buildings/, terrain/, icons/ (pixel art)

@@ -4,6 +4,18 @@
 Criar um GDD completo (PT-BR) sobre Red Alert e desenvolver um vertical slice
 jogável de RTS 1v1 vs IA em Godot 4.7, estilo Red Alert, com pixel art top-down.
 
+## Decisões fixadas com o usuário (sessão 6 — 2026-12-03)
+- **Nome definitivo do jogo: "Protocolo 96"** (antes "Red Alert RTS")
+- **Objetivo:** publicar (Steam/itch.io)
+- **Multiplayer:** Fase 2 (lockstep; fora deste ciclo)
+- **Ciclo atual:** `docs/plano-ciclo-protocolo96.md` — M10 identidade →
+  M8 áudio/VFX → M11 QoL → M12 energia tática → M13 sobrevivência →
+  M14 personalidade · paralelo: M9 tuning + onboarding 60 s
+- **Pipeline de áudio local (pesquisado):** Kokoro (vozes PT-BR, Apache) +
+  Stable Audio Open (ambiências, RTX 3060) + síntese procedural (gdfxr/Gator);
+  **AudioLDM descartado** (CC-BY-NC barra publicação)
+- **Changelog:** `CHANGELOG.md` (Keep a Changelog + SemVer)
+
 ## Decisions (fixadas com o usuário)
 - Engine: **Godot 4.7.2 stable (mono)** — binário no PATH: `godot`
   (`~/.local/bin/godot`); o snap `snap run godot-4` é alternativa válida
@@ -66,7 +78,7 @@ Status: **complete**
 - [x] Condição de vitória (sem QG e sem produção) + tela de fim
 Status: **complete**
 
-### M8 — Arte & feedback 🟡
+### M8 — Arte & feedback 🟡 (próximo: pipeline de áudio — ver plano)
 - [x] **Unidades (10)** — SpriteCook, folha 3×3 + soldado rocket
 - [x] **Construções (16)** — SpriteCook, folha 4×4 com style reference
 - [x] Normalização (`tools/normalize_sprites.py`): remove pixels órfãos por
@@ -94,6 +106,20 @@ Status: **in_progress**
 - [ ] Tuning fino com as métricas (custos/tempo por dificuldade)
 - [ ] Validação jogável de cada dificuldade (sentir o ritmo)
 Status: **in_progress**
+
+### M10 — Identidade Protocolo 96 ✅ (sessão 6 — 2026-12-03)
+- [x] Nome: título "PROTOCOLO 96" no menu + `config/name` + README + GDD 01/02/03
+- [x] **Intro de 1956** como tela de abertura do menu (lore, botão "Iniciar")
+- [x] Ígneo: "Silo de Minério" → "Silo de Ígneo"; termo definido no GDD 03
+- [x] Lore (§0) em `01-visao-geral.md`; Coalizão Ocidental × Pacto Oriental em `02-faccoes.md`
+- [x] Aceite: capturas `docs/img/menu_intro.png` e `menu_diff.png`; smoke 33/33
+Status: **complete**
+
+## Ciclo "Protocolo 96" (roadmap detalhado)
+Planejamento completo em [`docs/plano-ciclo-protocolo96.md`](docs/plano-ciclo-protocolo96.md)
+— M10 ✅ → M8 áudio/VFX → M11 QoL/juice → M12 energia tática+blecaute →
+M13 modo sobrevivência → M14 personalidade das unidades. Changelog em
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ## Verificação automatizada
 | Teste | Comando | Status |

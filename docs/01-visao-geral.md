@@ -1,7 +1,30 @@
 # 01 — Visão Geral & Pilares de Design
 
-> GDD — RTS estilo *Command & Conquer: Red Alert*
-> Documento: 01-visao-geral.md | Versão 0.1 | PT-BR
+> GDD — **Protocolo 96** · RTS estilo *Command & Conquer: Red Alert*
+> Documento: 01-visao-geral.md | Versão 0.2 | PT-BR
+
+## 0. Lore — Protocolo 96
+
+No fim da Segunda Guerra Mundial, uma descoberta geológica nas montanhas dos
+Cárpatos e na Europa Oriental mudou tudo: o **Ígneo**, um mineral cristalino de
+alta densidade energética. Sem a corrida nuclear, o mundo entrou na **Era da
+Eletro-Metalurgia** — e a Europa foi dividida ao meio não por ideologia, mas
+pelas veias de minério.
+
+- **Coalizão Ocidental (Aliados):** precisão, mobilidade e engenharia modular —
+  bases eficientes, unidades rápidas, flanqueamento e corte de linhas.
+- **Pacto Oriental (Soviéticos):** força bruta e as pesquisas confiscadas de
+  Nikola Tesla — máquinas pesadas e lentas, movidas a descargas de altíssima
+  voltagem.
+
+Em 1956, após sabotagens em usinas na fronteira alemã, ambos os lados assinaram
+em segredo o **Protocolo 96** (referência à 96ª linha de defesa continental):
+guerra total resolvida por incursões rápidas de blindados e infantaria — nunca
+por bombas atômicas, que destruiriam os preciosos campos de Ígneo.
+
+> *"1956. Não existem bombas atômicas. O mundo não queima em fogo nuclear —
+> ele ferve em alta voltagem. Colete o Ígneo, proteja suas usinas e esmague o
+> comando inimigo."*
 
 ## 1. Pitch
 

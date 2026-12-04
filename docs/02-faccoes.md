@@ -1,7 +1,11 @@
 # 02 — Facções
 
-> GDD — RTS estilo *Command & Conquer: Red Alert*
-> Documento: 02-faccoes.md | Versão 0.1 | PT-BR
+> GDD — **Protocolo 96** · RTS estilo *Command & Conquer: Red Alert*
+> Documento: 02-faccoes.md | Versão 0.2 | PT-BR
+
+**Nomes na lore:** os Aliados são a **Coalizão Ocidental**; os Soviéticos são o
+**Pacto Oriental**. "Aliados/Soviéticos" permanece como atalho interno de
+código e de balanceamento.
 
 ## 1. Princípio de design: "o mesmo papel, valores diferentes"
 

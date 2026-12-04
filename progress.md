@@ -264,9 +264,54 @@ episódios de órbita 7,2 → 4,5 (**−37%**).
 - **RPG com travel time** (GDD 05 §4.2) — hoje todos os tiros são hitscan.
 - **M9**: tuning fino + validação jogável das dificuldades.
 
+## Sessão 6 — 2026-12-03 (ciclo Protocolo 96: plano, changelog e identidade)
+
+> Decisões do usuário: **nome definitivo "Protocolo 96"**; objetivo
+> **publicar (Steam/itch)**; multiplayer fica na Fase 2; ciclo com 6 entregas
+> (identidade, áudio/VFX, QoL/juice, energia tática+blecaute, sobrevivência,
+> personalidade das unidades).
+
+### 📋 Materiais criados
+- **`docs/plano-ciclo-protocolo96.md`** — plano completo do ciclo (M10…M14,
+  ordem, entregas e critérios de aceite)
+- **`CHANGELOG.md`** — Keep a Changelog + SemVer; 0.1.0 documenta o vertical
+  slice (M0–M9 parcial)
+- **Pesquisa de áudio (resultado):** Godot não gera SFX/TTS de qualidade
+  embarcável (só `AudioStreamGenerator` lento em GDScript e TTS de sistema,
+  que não passa pelo mixer). Decisão — pipeline local híbrido:
+  - **Kokoro 82M** (PT-BR, CPU, Apache 2.0) → vozes EVA/barks
+  - **Stable Audio Open** (RTX 3060 12 GB, Community License) → ambiências
+  - **Síntese procedural** (gdfxr/Gator, MIT) → SFX de combate/UI
+  - ~~AudioLDM~~ descartado: checkpoints CC-BY-NC barram publicação
+
+### ✅ M10 — Identidade Protocolo 96
+- Título "PROTOCOLO 96" no menu, `project.godot` (`config/name`) e README
+  (com bloco de lore)
+- **Intro de 1956** como tela de abertura do menu (`_page_intro`, botão
+  "Iniciar Protocolo 96"); testes/headless pulam direto como antes
+- "Silo de Minério" → **"Silo de Ígneo"** (`content.gd`)
+- GDD: §0 lore em `01` (v0.2), nomes Coalizão Ocidental × Pacto Oriental em
+  `02`, Ígneo definido em `03`
+
+### 🧪 Verificação
+| Teste | Resultado |
+|---|---|
+| import | 0 erros |
+| `RTS_SMOKE=1` | **33/33 PASS** |
+| `RTS_MENU_SHOT` (intro) | `docs/img/menu_intro.png` ✅ |
+| `RTS_MENU_SHOT` + `RTS_MENU_PAGE=diff` | `docs/img/menu_diff.png` ✅ |
+
+### ⏳ Próximo (M8 — áudio/VFX)
+`tools/gen_voice.py` (Kokoro) → WAVs EVA; buses `SFX`/`EVA` (rádio via
+`AudioEffectFilter`+`Distortion`); ~15–20 SFX procedurais no editor; 2–3
+ambiências via Stable Audio Open; manifesto `audio-assets.json`; explosões e
+fumaça no `FxLayer`.
+
 ## Ambiente
-- `godot --version` → 4.7.2.stable.mono.official (**`godot` está no PATH**:
-  `~/.local/bin/godot`; o snap `snap run godot-4` também funciona — mesma versão)
+- `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do
+  PATH `~/.local/bin/godot` não existe mais** — usar o snap:
+  `snap run godot-4 ...`, mesma versão; os comandos deste doc valem com
+  `snap run godot-4` no lugar de `godot`)
 - Run do jogo: `godot --path game` (abre o **menu principal**)
 - Direto na partida (sem menu): `godot --path game res://scenes/main.tscn`
 - Debug: `RTS_DEBUG=1 godot --headless --path game --quit-after 45000`

@@ -11,6 +11,18 @@ const PANEL := Color("#101116")
 const ACCENT := Color("#C63A32")   # vermelho soviético (Red Alert)
 const BLUE := Color("#3D7BD6")     # azul aliado
 const MUTED := Color("#8A93A6")
+const TEXT := Color("#C9CFDB")
+
+## Intro de abertura (lore do Protocolo 96, GDD 01 §0).
+const INTRO := """1956. Não existem bombas atômicas. O mundo não queima em fogo
+nuclear — ele ferve em alta voltagem.
+
+Nas fronteiras divididas da Europa, o Ígneo vale mais que ouro e a
+eletricidade é a única moeda da sobrevivência. Sem energia, seus radares
+cegam. Suas defesas morrem. Sua base cai.
+
+As ordens foram dadas. O Protocolo 96 está ativo. Colete o minério,
+proteja suas usinas e esmague o comando inimigo."""
 
 ## Env vars que indicam rodada automatizada (auto-inicia a partida).
 const AUTO_ENVS := [
@@ -18,6 +30,7 @@ const AUTO_ENVS := [
 	"RTS_DEBUG", "RTS_PATHLOG", "RTS_AUTOBASE", "RTS_SHOT", "RTS_DIFFICULTY",
 ]
 
+var _page_intro: Control
 var _page_main: Control
 var _page_diff: Control
 var _diff_status: Label
@@ -26,13 +39,16 @@ var _diff_status: Label
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
-	# RTS_MENU_PAGE=diff abre direto na página de dificuldade (capturas)
-	if OS.get_environment("RTS_MENU_PAGE") == "diff":
-		_show_difficulty()
+	# Em modo automático/typo de teste não mostra a intro: direto ao menu.
 	if _auto_start():
+		_page_intro.visible = false
+		_page_main.visible = true
 		# deferido: change_scene_to_file não roda bem dentro do _ready da
 		# própria cena que está sendo trocada
 		call_deferred("_start_game")
+	# RTS_MENU_PAGE=diff abre direto na página de dificuldade (capturas)
+	if OS.get_environment("RTS_MENU_PAGE") == "diff":
+		_show_difficulty()
 
 
 ## Captura do menu (RTS_MENU_SHOT=/caminho.png): o ambiente do teste é
@@ -105,14 +121,14 @@ func _build() -> void:
 	center.add_child(box)
 
 	var title := Label.new()
-	title.text = "RED ALERT RTS"
+	title.text = "PROTOCOLO 96"
 	title.add_theme_font_size_override("font_size", 56)
 	title.add_theme_color_override("font_color", ACCENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "Vertical slice 1v1 vs IA — pixel art top-down"
+	sub.text = "1956 · Era da Eletro-Metalurgia — RTS 2D top-down vs IA"
 	sub.add_theme_font_size_override("font_size", 16)
 	sub.add_theme_color_override("font_color", MUTED)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -122,11 +138,35 @@ func _build() -> void:
 	gap.custom_minimum_size = Vector2(0, 18)
 	box.add_child(gap)
 
+	_page_intro = _build_intro_page()
 	_page_main = _build_main_page()
 	_page_diff = _build_diff_page()
+	box.add_child(_page_intro)
 	box.add_child(_page_main)
 	box.add_child(_page_diff)
+	_page_main.visible = false
 	_page_diff.visible = false
+
+
+func _build_intro_page() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	var text := Label.new()
+	text.text = INTRO
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(720, 0)
+	text.add_theme_font_size_override("font_size", 16)
+	text.add_theme_color_override("font_color", TEXT)
+	text.add_theme_constant_override("line_spacing", 6)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(text)
+
+	var cont := _button("Iniciar Protocolo 96")
+	cont.pressed.connect(_show_main)
+	v.add_child(cont)
+	return v
 
 
 func _build_main_page() -> Control:
@@ -200,11 +240,13 @@ func _add_difficulty(parent: VBoxContainer, key: String, label: String, desc: St
 
 func _show_difficulty() -> void:
 	_diff_status.text = "Dificuldade atual: " + _diff_name(GameState.difficulty)
+	_page_intro.visible = false
 	_page_main.visible = false
 	_page_diff.visible = true
 
 
 func _show_main() -> void:
+	_page_intro.visible = false
 	_page_diff.visible = false
 	_page_main.visible = true
 

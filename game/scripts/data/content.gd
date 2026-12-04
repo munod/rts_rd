@@ -170,7 +170,7 @@ static func buildings() -> Dictionary:
 	})
 
 	b["silo"] = _building({
-		"id": "silo", "short_name": "Silo", "display_name": "Silo de Minério", "kind": "base",
+		"id": "silo", "short_name": "Silo", "display_name": "Silo de Ígneo", "kind": "base",
 		"cost": 150, "build_time": 4.0, "max_hp": 300.0, "power": -10,
 		"size": Vector2i(2, 2), "sight": 4.0, "requires": ["refinery"],
 		"storage": 1500,

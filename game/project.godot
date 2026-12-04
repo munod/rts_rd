@@ -6,7 +6,7 @@ config_version=5
 
 [application]
 
-config/name="Red Alert RTS"
+config/name="Protocolo 96"
 config/description="Vertical slice de RTS estilo Command & Conquer: Red Alert"
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
