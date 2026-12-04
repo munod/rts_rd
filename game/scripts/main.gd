@@ -71,6 +71,7 @@ func _ready() -> void:
 	world.check_victory()
 	if DisplayServer.get_name() != "headless":
 		AudioManager.set_ambience("amb_wind")
+		AudioManager.set_music("theme_loop")
 
 	# M13: Sobrevivência — controlador de ondas + upgrade entre ondas
 	if game.mode == "survival":

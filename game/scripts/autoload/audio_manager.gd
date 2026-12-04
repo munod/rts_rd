@@ -11,13 +11,18 @@ extends Node
 
 const SFX_DIR := "res://assets/audio/sfx/"
 const VOICE_DIR := "res://assets/audio/voice/"
+const MUSIC_DIR := "res://assets/audio/music/"
 const POOL := 12
 const BUS_SFX := "SFX"
 const BUS_EVA := "EVA"
+const BUS_MUSIC := "Music"
 const GUARD := 0.05   # anti-empilhamento do mesmo som (s)
 
 var _sfx: Dictionary = {}      # id -> AudioStream
 var _voice: Dictionary = {}    # id -> AudioStream
+var _music: Dictionary = {}    # id -> AudioStreamWAV (com loop nativo)
+var _music_player: AudioStreamPlayer
+var _music_id := ""
 var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
 var _last: Dictionary = {}     # id -> Time.get_ticks_msec
@@ -37,6 +42,11 @@ func _ready() -> void:
 	_ensure_buses()
 	_load_dir(SFX_DIR, _sfx)
 	_load_dir(VOICE_DIR, _voice)
+	_load_music()
+	_music_player = AudioStreamPlayer.new()
+	_music_player.bus = BUS_MUSIC
+	_music_player.volume_db = -13.0
+	add_child(_music_player)
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
 		p.bus = BUS_SFX
@@ -171,3 +181,38 @@ func _ensure_buses() -> void:
 		dist.keep_hf_hz = 4000.0
 		dist.drive = 0.4
 		AudioServer.add_bus_effect(i, dist)
+	if AudioServer.get_bus_index(BUS_MUSIC) == -1:
+		AudioServer.add_bus()
+		var m := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(m, BUS_MUSIC)
+		AudioServer.set_bus_send(m, "Master")
+
+
+## Carrega a trilha com loop nativo (AudioStreamWAV LOOP_FORWARD).
+func _load_music() -> void:
+	var dir := DirAccess.open(MUSIC_DIR)
+	if dir == null:
+		return
+	for f in dir.get_files():
+		if not f.ends_with(".wav"):
+			continue
+		var stream = load(MUSIC_DIR + f)
+		if stream is AudioStreamWAV:
+			if stream.format == AudioStreamWAV.FORMAT_16_BITS:
+				stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				stream.loop_begin = 0
+				stream.loop_end = stream.data.size() / 2   # mono 16-bit: bytes/2 = frames
+				_music[f.get_basename()] = stream
+			else:
+				push_warning("[AUDIO] %s não é PCM16 (fmt=%d) — sem loop" % [f, stream.format])
+
+
+## Toca a trilha em loop (idempotente). Silenciosa se o arquivo não existe.
+func set_music(id: String) -> void:
+	if not _music.has(id) or _music_id == id:
+		return
+	_music_id = id
+	_music_player.stream = _music[id]
+	_music_player.play()
+	print("[AUDIO] music=%s (loop %d frames)" % [id,
+		(_music[id] as AudioStreamWAV).loop_end])
