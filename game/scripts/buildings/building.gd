@@ -19,6 +19,7 @@ var is_selected := false
 var rally := Vector2.ZERO
 var queue: Array[String] = []
 var progress := 0.0
+var _smoke_t := 0.0
 
 var fire_cooldown := 0.0
 var acquire_timer := 0.0
@@ -133,6 +134,8 @@ func _process(delta: float) -> void:
 			progress = 0.0
 			if owner_id == 0:
 				game.notify("Construção concluída: " + def.display_name, "ok")
+				AudioManager.play_sfx("build_done")
+				AudioManager.play_eva("construcao_pronta")
 			game.building_ready.emit(owner_id, def.id)
 			queue_redraw()
 		return
@@ -144,6 +147,13 @@ func _process(delta: float) -> void:
 			state = S.DEAD
 			queue_free()
 		return
+
+	# fumaça quando abaixo de 50% de HP (prédio danificado)
+	_smoke_t -= delta
+	if hp < def.max_hp * 0.5 and world != null and world.fx != null \
+			and _smoke_t <= 0.0:
+		_smoke_t = 0.6
+		world.fx.spawn("smoke", position, 1.4)
 
 	_combat_tick(delta)
 	_production_tick(delta)

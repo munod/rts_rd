@@ -365,6 +365,7 @@ func _try_place() -> void:
 		return
 	world.spawn_building(pending_building, 0, origin, false)
 	build.place(0)
+	AudioManager.play_sfx("place_build")
 	pending_building = ""
 	mode = Mode.NORMAL
 	world.ghost.id = ""

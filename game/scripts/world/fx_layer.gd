@@ -8,12 +8,22 @@ class_name FxLayer
 ## invisível.
 
 var effects: Array = []
+var decals: Array = []   # marcas persistentes (crateras, queimaduras)
+const MAX_DECALS := 40
 var _rng := RandomNumberGenerator.new()
 
 
 func spawn(kind: String, pos: Vector2, life: float) -> void:
 	effects.append({"kind": kind, "pos": pos, "t": 0.0, "life": life,
 		"seed": _rng.randf()})
+	queue_redraw()
+
+
+## Marca permanente no terreno (cratera de prédio, chão queimado de unidade).
+func add_decal(kind: String, pos: Vector2) -> void:
+	decals.append({"kind": kind, "pos": pos, "seed": _rng.randf()})
+	if decals.size() > MAX_DECALS:
+		decals.pop_front()
 	queue_redraw()
 
 
@@ -51,6 +61,21 @@ func tick(delta: float) -> void:
 
 
 func _draw() -> void:
+	# decals primeiro (no chão, sob todos os efeitos)
+	for d in decals:
+		var dp: Vector2 = d["pos"]
+		var s: float = d["seed"]
+		if d["kind"] == "crater_decal":
+			draw_circle(dp, 16.0 + s * 6.0, Color(0.13, 0.11, 0.10, 0.55))
+			draw_arc(dp, 17.0 + s * 6.0, 0, TAU, 12, Color(0.32, 0.26, 0.2, 0.5), 3.0, true)
+			# destroços: 4-5 pedregulhos irregulares
+			for i in 4 + int(s * 3.0):
+				var ang := s * 6.283 + i * 1.7
+				var rr := (12.0 + s * 8.0) * (0.4 + 0.6 * float((i * 7) % 5) / 5.0)
+				draw_circle(dp + Vector2(cos(ang), sin(ang)) * rr,
+					2.0 + float((i * 3) % 3), Color(0.25, 0.23, 0.21, 0.7))
+		elif d["kind"] == "scorch":
+			draw_circle(dp, 8.0 + s * 5.0, Color(0.1, 0.09, 0.08, 0.35))
 	for fx in effects:
 		var p: Vector2 = fx["pos"]
 		var t: float = fx["t"] / fx["life"]
@@ -91,3 +116,11 @@ func _draw() -> void:
 			"spark":
 				var rr := 3.0 + t * 16.0
 				draw_arc(p, rr, 0, TAU, 8, Color(0.6, 0.85, 1.0, 1.0 - t), 1.5, true)
+			"smoke":
+				# fumaça subindo — unidade/prédio abaixo de 50% de HP
+				var rise := t * 14.0
+				var a := (1.0 - t) * 0.45
+				draw_circle(p + Vector2(0, -rise), 4.0 + t * 7.0,
+					Color(0.22, 0.22, 0.24, a))
+				draw_circle(p + Vector2(2, -rise * 1.2), 3.0 + t * 5.0,
+					Color(0.35, 0.34, 0.36, a * 0.7))

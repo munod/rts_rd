@@ -408,6 +408,8 @@ func set_selection(items: Array) -> void:
 		if is_instance_valid(item) and item.has_method("set_selected"):
 			item.set_selected(true)
 	selection_changed.emit(selection)
+	if not selection.is_empty():
+		AudioManager.play_sfx("ui_select", -6.0)
 
 
 func clear_selection() -> void:

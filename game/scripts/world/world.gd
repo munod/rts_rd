@@ -280,6 +280,8 @@ func spawn_unit(unit_id: String, pid: int, cell: Vector2i, silent := false) -> U
 		game.record_first_vehicle(pid)
 	if not silent and pid == 0:
 		game.notify("Unidade pronta: " + u.def.display_name, "ok")
+		AudioManager.play_eva("unidade_pronta")
+		AudioManager.play_sfx("build_done", -4.0, 0.08)
 	return u
 
 
@@ -706,6 +708,7 @@ func perform_attack(attacker, target, weapon: String, damage: float, splash: flo
 			fx.spawn_muzzle(attacker.position + dir * (radius_of(attacker) + 4.0),
 				dir, col)
 		fx.spawn_hit(target.position)
+	AudioManager.play_sfx(_shot_sound(weapon))
 
 	target.take_damage(damage, weapon, attacker)
 
@@ -786,9 +789,38 @@ func _update_effects(delta: float) -> void:
 		fx.tick(delta)
 
 
+## SFX por arma (identidade sonora: Aliados secos/diesel, Soviéticos elétricos).
+func _shot_sound(weapon: String) -> String:
+	match weapon:
+		"light_cannon":
+			return "shot_light"
+		"cannon":
+			return "shot_cannon"
+		"rpg":
+			return "shot_rocket"
+		"tesla":
+			return "shot_tesla"
+		"flame":
+			return "shot_flame"
+		"claws":
+			return "shot_claws"
+	return "shot_rifle"
+
+
 func on_unit_died(unit) -> void:
 	units.erase(unit)
 	spawn_fx("boom", unit.position, 0.45)
+	# destroços: queimadura permanente no chão + faíscas
+	if fx != null:
+		fx.add_decal("scorch", unit.position)
+		for i in 3:
+			fx.spawn("spark", unit.position
+				+ Vector2(rng.randf_range(-10, 10), rng.randf_range(-10, 10)),
+				0.3 + 0.1 * float(i))
+	if unit.def.is_infantry:
+		AudioManager.play_sfx("explode_small", -10.0, 0.2)
+	else:
+		AudioManager.play_sfx("explode_small", 0.0, 0.1)
 	if OS.get_environment("RTS_DEBUG") == "1":
 		print("[MORTE] %s (dono %d) em %.1f,%.1f hp=%.0f" % [
 			unit.def.id, unit.owner_id, unit.position.x, unit.position.y, unit.hp])
@@ -801,6 +833,10 @@ func on_building_died(building, sold: bool) -> void:
 	buildings.erase(building)
 	_clear_occupied(building)
 	spawn_fx("crater", building.position, 2.0)
+	if not sold:
+		AudioManager.play_sfx("explode_big")
+		if fx != null:
+			fx.add_decal("crater_decal", building.position)
 	if not sold:
 		if building.owner_id == 0:
 			game.notify("Prédio destruído: " + building.def.display_name, "danger")

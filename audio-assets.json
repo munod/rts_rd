@@ -1,0 +1,199 @@
+{
+  "projeto": "Protocolo 96",
+  "gerado_em": "2026-12-03",
+  "pipeline": {
+    "sfx": {
+      "ferramenta": "tools/gen_sfx.py",
+      "tipo": "sintese procedural deterministica (Python stdlib, seed fixa)",
+      "licenca": "codigo proprio do repositorio",
+      "artefatos": [
+        {
+          "arquivo": "game/assets/audio/sfx/amb_diesel.wav",
+          "sha12": "b83922c2d2ce",
+          "duracao_s": 4.0,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/amb_electric.wav",
+          "sha12": "83cc504496fe",
+          "duracao_s": 4.0,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/amb_wind.wav",
+          "sha12": "ca53f4d18b6e",
+          "duracao_s": 4.0,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/build_done.wav",
+          "sha12": "2b56fe52685f",
+          "duracao_s": 0.5,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/explode_big.wav",
+          "sha12": "c856f9cce1f6",
+          "duracao_s": 1.2,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/explode_small.wav",
+          "sha12": "c70d12d7bc61",
+          "duracao_s": 0.5,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/place_build.wav",
+          "sha12": "ccd269b8e85c",
+          "duracao_s": 0.22,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/power_down.wav",
+          "sha12": "78ca0fc9ea19",
+          "duracao_s": 0.45,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/repair_tick.wav",
+          "sha12": "2b04739c90fe",
+          "duracao_s": 0.35,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/sell_coin.wav",
+          "sha12": "6e8136269a8e",
+          "duracao_s": 0.34,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/shot_cannon.wav",
+          "sha12": "96112edc9c8a",
+          "duracao_s": 0.35,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/shot_claws.wav",
+          "sha12": "e649d4e9b6d6",
+          "duracao_s": 0.12,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/shot_flame.wav",
+          "sha12": "1e1f937bf2a6",
+          "duracao_s": 0.36,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/shot_light.wav",
+          "sha12": "28e33c335886",
+          "duracao_s": 0.18,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/shot_rifle.wav",
+          "sha12": "f57141f5752b",
+          "duracao_s": 0.14,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/shot_rocket.wav",
+          "sha12": "d4596d2cfc1d",
+          "duracao_s": 0.42,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/shot_tesla.wav",
+          "sha12": "67a2bb72bc1c",
+          "duracao_s": 0.4,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/ui_click.wav",
+          "sha12": "89f9a1ef1616",
+          "duracao_s": 0.04,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/ui_error.wav",
+          "sha12": "411f40cb574e",
+          "duracao_s": 0.29,
+          "sample_rate": 44100
+        },
+        {
+          "arquivo": "game/assets/audio/sfx/ui_select.wav",
+          "sha12": "0569cd0ae2c2",
+          "duracao_s": 0.07,
+          "sample_rate": 44100
+        }
+      ]
+    },
+    "vozes_eva": {
+      "ferramenta": "tools/gen_voice.py",
+      "modelo": "Kokoro-82M (hexgrad/Kokoro-82M)",
+      "licenca_pesos": "Apache-2.0 (uso comercial liberado)",
+      "voz": "pf_dora (pt-br)",
+      "fala_rapido": "uv venv --python 3.12 tools/.venv-kokoro && pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install kokoro soundfile",
+      "artefatos": [
+        {
+          "arquivo": "game/assets/audio/voice/ataque_inimigo.wav",
+          "sha12": "a35d95dbc265",
+          "duracao_s": 1.79,
+          "sample_rate": 24000
+        },
+        {
+          "arquivo": "game/assets/audio/voice/base_ataque.wav",
+          "sha12": "3bd295145643",
+          "duracao_s": 1.36,
+          "sample_rate": 24000
+        },
+        {
+          "arquivo": "game/assets/audio/voice/construcao_pronta.wav",
+          "sha12": "cdea204019df",
+          "duracao_s": 1.42,
+          "sample_rate": 24000
+        },
+        {
+          "arquivo": "game/assets/audio/voice/derrota.wav",
+          "sha12": "defb3297df6a",
+          "duracao_s": 1.7,
+          "sample_rate": 24000
+        },
+        {
+          "arquivo": "game/assets/audio/voice/energia_baixa.wav",
+          "sha12": "21f474b0855d",
+          "duracao_s": 1.17,
+          "sample_rate": 24000
+        },
+        {
+          "arquivo": "game/assets/audio/voice/perdida.wav",
+          "sha12": "162ce32ad1d8",
+          "duracao_s": 1.37,
+          "sample_rate": 24000
+        },
+        {
+          "arquivo": "game/assets/audio/voice/silos.wav",
+          "sha12": "2b68180aef5a",
+          "duracao_s": 1.1,
+          "sample_rate": 24000
+        },
+        {
+          "arquivo": "game/assets/audio/voice/unidade_pronta.wav",
+          "sha12": "605f651fb75b",
+          "duracao_s": 1.16,
+          "sample_rate": 24000
+        },
+        {
+          "arquivo": "game/assets/audio/voice/vitoria.wav",
+          "sha12": "079e4c85d87b",
+          "duracao_s": 2.29,
+          "sample_rate": 24000
+        }
+      ]
+    },
+    "recusado": {
+      "AudioLDM": "checkpoints CC-BY-NC — bloqueia publicacao comercial"
+    }
+  }
+}

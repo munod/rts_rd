@@ -20,4 +20,5 @@ Thumbs.db
 game/logs/
 game/recordings/
 tools/__pycache__/
+tools/.venv-kokoro/
 *.pyc

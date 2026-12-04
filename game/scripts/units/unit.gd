@@ -46,6 +46,7 @@ var _face_timer := 0.0
 ## melhor distância ao destino desde o último caminho
 var _goal_dist := INF
 var _msg_cd := 0.0
+var _smoke_t := 0.0
 ## a unidade parou para lutar SAINDO de um attack-move: quando o combate
 ## acabar, retoma o caminho até `move_target` em vez de virar IDLE
 var _resume_atkmove := false
@@ -228,6 +229,12 @@ func _physics_process(delta: float) -> void:
 	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	acquire_timer -= delta
 	_msg_cd = maxf(0.0, _msg_cd - delta)
+	# fumaça quando abaixo de 50% de HP (só veículos — feedback de dano)
+	_smoke_t -= delta
+	if hp < def.max_hp * 0.5 and not def.is_infantry \
+			and world != null and world.fx != null and _smoke_t <= 0.0:
+		_smoke_t = 0.45
+		world.fx.spawn("smoke", position, 1.2)
 
 	match state:
 		S.HARVEST:

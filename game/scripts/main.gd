@@ -61,6 +61,8 @@ func _ready() -> void:
 	camera.focus_on(Vector2(17, 78) * Grid.CELL)
 	game.set_selection([])
 	world.check_victory()
+	if DisplayServer.get_name() != "headless":
+		AudioManager.set_ambience("amb_wind")
 
 	if OS.get_environment("RTS_SMOKE") == "1":
 		var smoke: Node = SmokeTest.new()

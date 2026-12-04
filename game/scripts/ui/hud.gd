@@ -52,6 +52,7 @@ var game_over_panel: Control
 var refresh_timer := 0.0
 var build_buttons: Dictionary = {}
 var unit_buttons: Dictionary = {}
+var _low_power := false
 
 
 func _ready() -> void:
@@ -230,6 +231,7 @@ func _mode_button(text: String, kind: String) -> Button:
 	b.custom_minimum_size = Vector2(62, 26)
 	b.toggle_mode = true
 	b.toggled.connect(func(on):
+		AudioManager.play_sfx("ui_click", -6.0)
 		if kind == "repair":
 			input_ctl.set_mode(input_ctl.Mode.REPAIR if on else input_ctl.Mode.NORMAL)
 		else:
@@ -284,6 +286,7 @@ func _create_unit_buttons() -> void:
 
 
 func _on_build_pressed(id: String) -> void:
+	AudioManager.play_sfx("ui_click", -6.0)
 	var ready := build.ready_building(0)
 	if ready == id:
 		input_ctl.resume_place()
@@ -306,6 +309,7 @@ func _on_build_input(event: InputEvent, id: String) -> void:
 
 
 func _on_unit_pressed(id: String) -> void:
+	AudioManager.play_sfx("ui_click", -6.0)
 	var reason := build.request_unit(0, id)
 	if reason != "":
 		game.notify(reason, "error")
@@ -376,6 +380,15 @@ func _dump_layout() -> void:
 
 
 func _refresh(force := false) -> void:
+	# alerta de energia baixa (borda de estado — só ao cruzar o limiar)
+	var deficit: float = game.power_of(0)["deficit"]
+	if deficit >= 0.01 and not _low_power:
+		_low_power = true
+		AudioManager.play_sfx("power_down")
+		AudioManager.play_eva("energia_baixa")
+	elif deficit < 0.01 and _low_power:
+		_low_power = false
+
 	var q = build.current(0)
 	var ready_id := build.ready_building(0)
 
@@ -522,8 +535,17 @@ func _on_notify(text: String, kind: String) -> void:
 	match kind:
 		"error":
 			msg_label.add_theme_color_override("font_color", Color("#FF5252"))
+			AudioManager.play_sfx("ui_error", -4.0, 0.0)
+			if text.begins_with("Armazenamento"):
+				AudioManager.play_eva("silos")
 		"danger":
 			msg_label.add_theme_color_override("font_color", Color("#FF8A65"))
+			if text.begins_with("Base sob ataque"):
+				AudioManager.play_eva("base_ataque")
+			elif text.begins_with("O inimigo"):
+				AudioManager.play_eva("ataque_inimigo")
+			elif text.begins_with("Prédio destruído") or text.begins_with("Unidade perdida"):
+				AudioManager.play_eva("perdida")
 		_:
 			msg_label.add_theme_color_override("font_color", Color("#A5D6A7"))
 
@@ -582,6 +604,8 @@ func _go_to_menu() -> void:
 
 func _on_game_over(winner: int) -> void:
 	game_over_panel.visible = true
+	AudioManager.stop_ambience()
+	AudioManager.play_eva("vitoria" if winner == 0 else "derrota")
 	var box := _find_vbox(game_over_panel)
 	if box == null:
 		return
