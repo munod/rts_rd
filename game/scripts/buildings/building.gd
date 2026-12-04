@@ -295,6 +295,10 @@ func _draw() -> void:
 	var body := _c(col.lightened(0.05), alpha)
 	var tex := SpriteBank.building_texture(def.id)
 
+	# sombra projetada deslocada (profundidade no top-down)
+	var shadow := rect.grow(3.0)
+	shadow.position += Vector2(5, 6)
+	draw_rect(shadow, Color(0, 0, 0, 0.30 * alpha), true)
 	# sombra + planta do terreno (marca o footprint e a facção)
 	draw_rect(rect.grow(2.0), Color(0, 0, 0, 0.35 * alpha), true)
 	draw_rect(rect, _c(col.darkened(0.6), alpha * 0.6), true)

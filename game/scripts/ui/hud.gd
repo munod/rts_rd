@@ -53,6 +53,7 @@ var refresh_timer := 0.0
 var build_buttons: Dictionary = {}
 var unit_buttons: Dictionary = {}
 var _low_power := false
+var _shown_credits := -1.0
 
 
 func _ready() -> void:
@@ -61,6 +62,16 @@ func _ready() -> void:
 	game.notify_requested.connect(_on_notify)
 	game.game_over.connect(_on_game_over)
 	game.selection_changed.connect(func(_s): _refresh(true))
+	game.building_ready.connect(_on_building_ready)
+
+
+## Pulso visual na barra de energia ao concluir uma usina (M11).
+func _on_building_ready(pid: int, building_id: String) -> void:
+	if pid != 0:
+		return
+	var d: BuildingDef = game.building_def(building_id)
+	if d != null and d.power > 0 and power_bar != null:
+		power_bar.pulse = 1.0
 
 
 func _build_ui() -> void:
@@ -325,7 +336,16 @@ func _on_unit_input(event: InputEvent, id: String) -> void:
 
 # ---------------------------------------------------------------------------
 func _process(delta: float) -> void:
-	credits_label.text = "%d" % game.credits_of(0)
+	# créditos animados: o número rola até o saldo real (juice de economia)
+	var target := float(game.credits_of(0))
+	if _shown_credits < 0.0:
+		_shown_credits = target
+	var diff := target - _shown_credits
+	if absf(diff) < 1.0:
+		_shown_credits = target
+	else:
+		_shown_credits += diff * minf(1.0, delta * 6.0)
+	credits_label.text = "%d" % int(round(_shown_credits))
 
 	if msg_timer > 0.0:
 		msg_timer -= delta
@@ -398,14 +418,23 @@ func _refresh(force := false) -> void:
 		var reason = game.building_unlocked(0, id)
 		var afford = game.credits_of(0) >= d.cost
 		var label := "%s\n$%d" % [_short(d), d.cost]
-		if q != null and q["id"] == id:
+		var active: bool = q != null and q["id"] == id
+		if active:
 			if q["ready"]:
 				label = "%s\nPRONTO" % d.display_name
 			else:
 				label = "%s\n%2d%%" % [d.display_name, int(build.progress_ratio(0) * 100)]
 		b.text = label
-		b.disabled = (reason != "" and (q == null or q["id"] != id)) or (not afford and (q == null or q["id"] != id))
-		b.modulate = Color.WHITE if afford or (q != null and q["id"] == id) else Color(1, 0.55, 0.55)
+		b.disabled = (reason != "" and not active) or (not afford and not active)
+		b.modulate = Color.WHITE if afford or active else Color(1, 0.55, 0.55)
+		# tooltip com custo, energia gerada/consumida e pré-requisito
+		var tip := "%s\n$%d" % [d.display_name, d.cost]
+		if d.power != 0:
+			tip += "\nEnergia %s%d MW" % ["+" if d.power > 0 else "", d.power]
+		if reason != "" and not active:
+			tip += "\n" + String(reason)
+		b.tooltip_text = tip
+		_queue_overlay(b, build.progress_ratio(0) if active else 0.0, active)
 
 	for id in unit_buttons:
 		var b2: Button = unit_buttons[id]
@@ -419,8 +448,33 @@ func _refresh(force := false) -> void:
 		b2.text = label2
 		b2.disabled = not unlocked or not afford2
 		b2.modulate = Color.WHITE if afford2 else Color(1, 0.55, 0.55)
+		var active2: bool = q != null and q["id"] == id
+		var tip2 := "%s\n$%d · HP %d" % [d2.display_name, d2.cost, int(d2.max_hp)]
+		if not unlocked:
+			tip2 += "\nIndisponível"
+		b2.tooltip_text = tip2
+		_queue_overlay(b2, build.progress_ratio(0) if active2 else 0.0, active2)
 
 	_refresh_selection()
+
+
+## Barra de progresso de produção no rodapé do botão (relógio C&C em faixa).
+func _queue_overlay(b: Button, ratio: float, active: bool) -> void:
+	var prog := b.get_node_or_null("Prog") as ColorRect
+	if not active:
+		if prog != null:
+			prog.visible = false
+		return
+	if prog == null:
+		prog = ColorRect.new()
+		prog.name = "Prog"
+		prog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		prog.color = Color(1, 1, 1, 0.28)
+		b.add_child(prog)
+	prog.visible = true
+	var w := b.size.x * clampf(ratio, 0.0, 1.0)
+	prog.size = Vector2(w, 4.0)
+	prog.position = Vector2(b.size.x - w, b.size.y - 4.0)
 
 
 func _refresh_selection() -> void:
@@ -643,8 +697,10 @@ func _fmt_time(t: float) -> String:
 # ===========================================================================
 class PowerBar extends Control:
 	var game = null
+	var pulse := 0.0
 
-	func _process(_d: float) -> void:
+	func _process(d: float) -> void:
+		pulse = maxf(0.0, pulse - d * 1.6)
 		queue_redraw()
 
 	func _draw() -> void:
@@ -664,6 +720,12 @@ class PowerBar extends Control:
 		draw_rect(Rect2(0, size.y - h, size.x, h), col, true)
 		# marca de 100% da demanda
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.25), false, 1.0)
+		# pulso ao construir uma usina (fade-out branco + brilho da borda)
+		if pulse > 0.0:
+			var a := pulse * 0.35
+			draw_rect(Rect2(0, size.y - h, size.x, h), Color(1, 1, 1, a), true)
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.6, 1.0, 0.7, pulse * 0.9),
+				false, 2.0)
 
 
 class Minimap extends Control:

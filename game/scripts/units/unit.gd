@@ -905,6 +905,11 @@ func _draw() -> void:
 	var col := faction_color()
 	var r := radius()
 
+	# sombra projetada: elipse deslocada p/ baixo-direita (profundidade)
+	draw_set_transform(Vector2(3, 4), 0.0, Vector2(1.4, 0.75))
+	draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.30))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 	# --- corpo: sprite pixel art quando disponível (senão, placeholder) -------
 	var tex := SpriteBank.unit_texture(def.id)
 	var vis_r := r

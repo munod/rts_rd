@@ -25,6 +25,7 @@ func _ready() -> void:
 	camera = RTSCamera.new()
 	add_child(camera)
 	camera.set_bounds(world.world_rect())
+	world.camera = camera
 
 	build = BuildSystem.new()
 	build.game = game
@@ -231,3 +232,4 @@ func _screenshot_tick(delta: float) -> void:
 		return
 	img.save_png(path)
 	print("[SHOT] salvo em " + path)
+	get_tree().quit()

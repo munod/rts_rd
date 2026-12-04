@@ -16,6 +16,8 @@ var ghost := GhostLayer.new()
 
 var game = null
 var rng := RandomNumberGenerator.new()
+## Câmera da partida (main.gd) — para o screen shake nas mortes (M11).
+var camera = null
 
 var ore_redraw_timer := 0.0
 var vis_timer := 0.0
@@ -72,7 +74,9 @@ func _ready() -> void:
 	ore_layer.world = self
 	ore_layer.z_index = 3
 	add_child(fog_sprite)
-	fog_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# LINEAR: borda suave da névoa (bilinear no alfa da máscara em vez de
+	# células quadradas com aresta dura — M11, "juice" de névoa)
+	fog_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	fog_sprite.centered = false
 	fog_sprite.z_index = 18
 	add_child(ghost)
@@ -821,6 +825,8 @@ func on_unit_died(unit) -> void:
 		AudioManager.play_sfx("explode_small", -10.0, 0.2)
 	else:
 		AudioManager.play_sfx("explode_small", 0.0, 0.1)
+	if camera != null:
+		camera.shake(1.5 if unit.def.is_infantry else 2.5)
 	if OS.get_environment("RTS_DEBUG") == "1":
 		print("[MORTE] %s (dono %d) em %.1f,%.1f hp=%.0f" % [
 			unit.def.id, unit.owner_id, unit.position.x, unit.position.y, unit.hp])
@@ -837,6 +843,8 @@ func on_building_died(building, sold: bool) -> void:
 		AudioManager.play_sfx("explode_big")
 		if fx != null:
 			fx.add_decal("crater_decal", building.position)
+		if camera != null:
+			camera.shake(6.0)
 	if not sold:
 		if building.owner_id == 0:
 			game.notify("Prédio destruído: " + building.def.display_name, "danger")

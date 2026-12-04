@@ -25,6 +25,7 @@ var _dragging := false
 var _drag_last := Vector2.ZERO
 var _anchor_world := Vector2.ZERO
 var _anchor_active := false
+var _shake := 0.0
 
 
 func _ready() -> void:
@@ -133,6 +134,18 @@ func _process(delta: float) -> void:
 			_anchor_active = false
 
 	clamp_to_world()
+
+	# screen shake (M11): decai ~0,1 s e zera o offset ao terminar
+	if _shake > 0.01:
+		_shake = maxf(0.0, _shake - delta * 14.0)
+		offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
+	elif offset != Vector2.ZERO:
+		offset = Vector2.ZERO
+
+
+## Treme a câmera (px). Chamado nas mortes — intensidade proporcional.
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
 
 
 func _mouse_in_viewport(mouse: Vector2, vp: Vector2) -> bool:
