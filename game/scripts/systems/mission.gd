@@ -93,6 +93,23 @@ func _process(delta: float) -> void:
 						and survival._alive_count() == 0:
 					done = true
 					_notify_obj(obj, true)
+			"survive_time":
+				# M16: resistir N segundos (emergência / cerco)
+				if not done and game.elapsed >= float(obj["time"]):
+					done = true
+					_notify_obj(obj, true)
+			"reach":
+				# M16: levar qualquer unidade viva de `who` até a zona (raids)
+				if not done:
+					var c := Vector2i(int(obj["x"]), int(obj["y"]))
+					var alvo: Vector2 = world.grid.center(c)
+					var r := float(obj.get("radius", 4)) * Grid.CELL
+					for u in world.units_of(int(obj.get("who", 0))):
+						if is_instance_valid(u) and u.alive() \
+								and u.position.distance_to(alvo) <= r:
+							done = true
+							_notify_obj(obj, true)
+							break
 		if bool(obj["primary"]) and not done:
 			all_primary = false
 		_states[i] = done

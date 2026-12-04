@@ -606,6 +606,19 @@ Escada verificada: 1º veículo 397 > 248 > 201 s; renda 1804 < 2577 <
 | capturas (janela) | `camp_factions.png`, `camp_list_allied.png`, `camp_list_soviet.png` |
 | playtest humano | **aprovado** ("tudo parece funcionar bem") — Pacto Oriental jogado até a vitória em "Ofensiva Congelada", `progresso soviet → 0`, 0 erros em runtime |
 
+### ✅ M16 lote 2 — campanha completa 14 + 14 (28 missões)
+- **Conteúdo**: Aliados a7–a14 e Soviéticos s2–s14 (21 missões novas, todas
+  com briefing/debriefing próprios) — meta do Red Alert batida: **28**.
+- **Objetivos novos**: `survive_time` (cerco de N segundos) e `reach`
+  (raid — levar uma unidade até a zona marcada) somam-se a
+  `destroy`/`protect`/`survive_waves`.
+- **Validação**: loop headless das **28/28** — `allied → 0..13`,
+  `soviet → 0..13`, zero `SCRIPT ERROR`; smoke **39/39**; captura
+  `camp_factions.png` com "14 missões" por facção.
+- Correções no caminho: typo `"soviat"` na facção (mataria o roster
+  soviético inteiro), caractere chinês (雷达) no briefing da a14 e
+  `:=` com Variant em `world.grid.center`.
+
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do
   PATH `~/.local/bin/godot` não existe mais** — usar o snap:

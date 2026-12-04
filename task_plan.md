@@ -268,7 +268,23 @@ lore; não depende de netcode nem de novos créditos SpriteCook).
 - [x] **Playtest humano aprovado (2026-12-04)**: "tudo parece funcionar
       bem" — rota Pacto Oriental jogada até a vitória em "Ofensiva
       Congelada" (`progresso soviet → 0` salvo), sem erros em runtime
-- [ ] Próximos lotes: Aliados 7–14 e Soviéticos 2–14
+- [x] **Lote 2 — conteúdo completo 14 + 14 (28 no total)**:
+      Aliados **a7–a14** ("Batedores na Neblina" · "Escudo do Rio" ·
+      "Presilha" · "Último Trem" · "Estrela Cadente" · "Tempestade de
+      Voltagem" · "Bigorna Partida" · "Fim do Protocolo") e Soviéticos
+      **s2–s14** ("Avanço nas Estepes" · "Neve Vermelha" · "Pressão do
+      Leste" · "Cordilheira de Aço" · "Cães de Guerra" · "Noite Polar" ·
+      "Martelo do Sul" · "Sob as Bobinas" · "Ofensiva Dupla" · "Última
+      Expedição" · "Grande Caldeira" · "Vento do Oeste" · "Domínio do
+      Pacto") — cada uma com briefing/debriefing próprios
+- [x] **2 tipos de objetivo novos** no MissionController:
+      `survive_time` (resistir N segundos — cercos) e `reach` (levar uma
+      unidade a uma zona — raids/batedores)
+- [x] Aceite: **28/28 missões** com `[MISSION] vitória` headless
+      (`allied → 0..13`, `soviet → 0..13`), smoke **39/39**, captura
+      `camp_factions.png` mostrando "14 missões" por facção
+- [x] Playtest humano (lote 1): "tudo parece funcionar bem" — Pacto
+      Oriental até a vitória em "Ofensiva Congelada"
 
 ## Verificação automatizada
 | Teste | Comando | Status |
