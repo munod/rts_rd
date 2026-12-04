@@ -358,10 +358,31 @@ episódios de órbita 7,2 → 4,5 (**−37%**).
 | `RTS_SMOKE=1` | **33/33 PASS** |
 | `RTS_SHOT` | `docs/img/gameplay_m11.png` — névoa suave, sombras e HUD com tooltips; processo encerra sozinho |
 
-### ⏳ Próximo (M12 — energia tática + blecaute)
-Redirecionamento de energia entre setores na power bar; sabotagem que cega
-a névoa do inimigo; IA reage; balancear em `content.gd`. Depois: M13
-sobrevivência → M14 personalidade.
+### ✅ M12 — Energia tática + blecaute (mesma sessão)
+- **Rotas de energia** (`Content.POWER_ROUTES`, botão "E: …" na barra de
+  modo): Equilibrado/Defesas/Produção ajustam o **limiar das defesas**
+  (0,50/0,75/0,25) e o **déficit da produção** (×1,00/×1,35/×0,65). Só o
+  jogador; a IA fica equilibrada.
+- **Sabotagem** (`Content.SABOTAGE`): $750 → **blecaute de 12 s** na rede
+  inimiga (geração zerada → déficit 100%, defesas mortas, produção a 15%),
+  recarga 60 s; botão mostra "Recarga Ns"/"Ativa! Ns"; EVA
+  "Sabotagem executada" + som `power_down`.
+- **IA reage:** sob blecaute `_attack_waves` retorna sem lançar onda; o
+  plano econômico já recompõe usina quando `power_of(1)["ratio"] < 1,2`.
+- **Decisão:** o plano previa "cegar a névoa do inimigo" — como a IA não usa
+  névoa, o blecaute **zerou a geração** (efeito observável). Mesma intenção.
+- **GDD:** `03-economia.md` §6.4.
+
+### 🧪 Verificação (M12)
+| Teste | Resultado |
+|---|---|
+| parse (`--check-only`) | 0 erros (1 corrigido: `:=` com Variant no botão Sabotar) |
+| `RTS_SMOKE=1` | **36/36 PASS** — `rota_limiares`, `sabotagem_ativa` (déficit 1,00, saldo −$750), `sabotagem_recarga` |
+| Bug encontrado pelo teste | gate de sabotagem zerava `consumed` junto → déficit virava 0 (ratio 1,0 pior ainda); corrigido para zerar só a geração |
+
+### ⏳ Próximo (M13 — Modo Sobrevivência)
+Hordas progressivas reaproveitando a onda da IA + upgrades aleatórios entre
+ondas, entrada no menu, pontuação/onda máxima. Depois: M14 personalidade.
 
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do

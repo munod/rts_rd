@@ -32,6 +32,7 @@ LINES = {
     "construcao_pronta": "Construção concluída.",
     "vitoria": "Vitória! A base inimiga foi destruída.",
     "derrota": "Nossa base foi destruída.",
+    "sabotagem": "Sabotagem executada. Rede inimiga fora do ar.",
 }
 
 VOICE = "pf_dora"   # voz feminina pt-br; ver KPipeline(lang_code='p')

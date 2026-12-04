@@ -14,9 +14,9 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
     rádio retrô (band-pass + distorção), limiter no Master
   - **20 SFX procedurais** determinísticos (`tools/gen_sfx.py`, stdlib, seed
     fixa): tiros por arma, explosões, UI, construção, alerta de energia
-  - **9 vozes da EVA em PT-BR** (`tools/gen_voice.py`, Kokoro-82M,
+  - **10 vozes da EVA em PT-BR** (`tools/gen_voice.py`, Kokoro-82M,
     Apache-2.0): energia baixa, base sob ataque, silos, unidade pronta,
-    construção, ataque inimigo, perda, vitória/derrota
+    construção, ataque inimigo, perda, vitória/derrota, sabotagem
   - Loop de ambiente (vento) na partida
   - Manifesto `audio-assets.json` (sha12 + licenças + regeneração)
   - AudioLDM **recusado** por licença CC-BY-NC (bloqueia publicação)
@@ -25,6 +25,10 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **QoL + juice de UI (M11):** barra de progresso na fila, tooltips com
   energia/requisito, névoa com borda suave, sombras projetadas, screen shake,
   créditos animados e pulso na barra de energia
+- **Energia tática (M12):** rotas de prioridade (Equilibrado/Defesas/
+  Produção) na power bar, **sabotagem de rede** com blecaute de 12 s na IA
+  ($750, recarga 60 s), IA que se recolhe sob blecaute, GDD 03 §6.4 e
+  voice-line da EVA "Sabotagem executada"
 - **Fix:** `RTS_SHOT` salvava a captura mas não fechava o jogo
 - **Identidade Protocolo 96 (M10):** nome definitivo, intro de 1956 no menu,
   Ígneo na UI, lore no GDD (Coalizão Ocidental × Pacto Oriental)
@@ -33,8 +37,7 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ### Planejado (restante do ciclo)
 
 Ver [`docs/plano-ciclo-protocolo96.md`](docs/plano-ciclo-protocolo96.md):
-M12 energia tática + blecaute · M13 modo sobrevivência ·
-M14 personalidade das unidades · trilha (música).
+M13 modo sobrevivência · M14 personalidade das unidades · trilha (música).
 
 ## [0.1.0] — 2026-12-03
 

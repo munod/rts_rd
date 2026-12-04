@@ -44,6 +44,8 @@ var side_box: VBoxContainer
 var mode_box: HBoxContainer
 var btn_repair: Button
 var btn_sell: Button
+var btn_route: Button
+var btn_sab: Button
 var sel_box: VBoxContainer
 var msg_label: Label
 var msg_timer := 0.0
@@ -174,6 +176,35 @@ func _build_ui() -> void:
 		for u in game.selected_units():
 			u.order_stop())
 	mode_box.add_child(btn_stop)
+
+	# --- M12: energia tática (rota de prioridade) + sabotagem de rede ------
+	btn_route = Button.new()
+	btn_route.custom_minimum_size = Vector2(74, 26)
+	btn_route.add_theme_font_size_override("font_size", 11)
+	btn_route.pressed.connect(func():
+		game.cycle_power_route()
+		AudioManager.play_sfx("ui_click", -6.0))
+	btn_route.tooltip_text = \
+		"Prioridade da energia quando falta:\n" + \
+		"Equilibrado — defesas caem aos 50% de déficit\n" + \
+		"Defesas — torres/radar seguram até 75%, produção sofre ×1,35\n" + \
+		"Produção — construção leva só ×0,65 do déficit, defesas caem aos 25%"
+	mode_box.add_child(btn_route)
+
+	btn_sab = Button.new()
+	btn_sab.text = "Sabotar $%d" % int(Content.SABOTAGE["cost"])
+	btn_sab.custom_minimum_size = Vector2(74, 26)
+	btn_sab.add_theme_font_size_override("font_size", 11)
+	btn_sab.pressed.connect(func():
+		var reason: String = game.try_sabotage()
+		if reason != "":
+			game.notify(reason, "error"))
+	btn_sab.tooltip_text = \
+		"Blecaute na rede inimiga: %d s sem energia (defesas desligam,\n" % \
+		int(Content.SABOTAGE["duration"]) + \
+		"produção lenta), recarga %d s. Custo $%d." % [
+			int(Content.SABOTAGE["cooldown"]), int(Content.SABOTAGE["cost"])]
+	mode_box.add_child(btn_sab)
 
 	# --- painel inferior ---------------------------------------------------
 	bottom = Panel.new()
@@ -408,6 +439,19 @@ func _refresh(force := false) -> void:
 		AudioManager.play_eva("energia_baixa")
 	elif deficit < 0.01 and _low_power:
 		_low_power = false
+
+	# M12: estado dos botões de rota de energia e sabotagem
+	btn_route.text = ["E: Eq", "E: Defesas", "E: Prod"][game.power_route]
+	var sab: Dictionary = game.sabotage_state()
+	if sab["cooldown"] > 0.0:
+		btn_sab.text = "Recarga %ds" % int(ceil(sab["cooldown"]))
+		btn_sab.disabled = true
+	elif sab["timer"] > 0.0:
+		btn_sab.text = "Ativa! %ds" % int(ceil(sab["timer"]))
+		btn_sab.disabled = true
+	else:
+		btn_sab.text = "Sabotar $%d" % int(Content.SABOTAGE["cost"])
+		btn_sab.disabled = false
 
 	var q = build.current(0)
 	var ready_id := build.ready_building(0)

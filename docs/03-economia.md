@@ -146,6 +146,25 @@ sucedido a energia **abre a base**.
 - Prédios desligados ficam **sem animação e escurecidos**.
 - Minimapa mostra defesas desligadas em amarelo.
 
+### 6.4 Rotas de prioridade e sabotagem (M12)
+
+**Rotas de energia** — quando falta energia, o jogador escolhe o que cai
+primeiro (botão **E: Eq / E: Defesas / E: Prod** na barra de modo; afeta só
+o jogador, a IA segue equilibrada):
+
+| Rota | Defesas/radar ficam atés | Déficit aplicado à produção |
+|---|---|---|
+| Equilibrado | déficit < 50% (6.2) | ×1,00 |
+| **Defesas** | déficit < **75%** | ×**1,35** (economia sofre) |
+| **Produção** | déficit < **25%** | ×**0,65** (defesa cedo) |
+
+**Sabotagem de rede** (botão **Sabotar**, sidebar): por **$750**, aplica
+**blecaute de 12 s** na rede inimiga — geração inimiga = 0 (déficit 100%):
+defesas inimigas desligam, produção cai a 15% e a IA **se recolhe** (não
+lança ondas enquanto durar). Recarga de **60 s**. Constantes em
+`Content.SABOTAGE` (`content.gd`). A voz da EVA confirma ("Sabotagem
+executada").
+
 ## 7. Custos de manutenção
 - **Nenhum custo por unidade** (fiel a C&C — sem "upkeep").
 - Reparo custa **0,5 crédito por HP** reparado (ativo, consome tempo).

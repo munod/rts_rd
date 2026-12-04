@@ -116,7 +116,7 @@ muda o jogo sem tocar em lógica.
 | `RTS_SHOT=/caminho.png` | captura um frame da partida e fecha |
 | `RTS_MENU_SHOT=/caminho.png` | captura uma tela do menu e fecha (o menu não auto-inicia com esta env) |
 | `RTS_MENU_PAGE=diff` | abre o menu direto na página de dificuldade (capturas) |
-| `RTS_SMOKE=1 …` | roda a suíte de testes (33 verificações) e fecha |
+| `RTS_SMOKE=1 …` | roda a suíte de testes (36 verificações) e fecha |
 | `--write-movie <arq>.avi --fixed-fps 60` | grava vídeo determinístico (movie maker do Godot); converter com `ffmpeg -i a.avi -c:v libx264 a.mp4` |
 
 Análise do traço (Python, sem dependências externas):

@@ -134,7 +134,7 @@
       "modelo": "Kokoro-82M (hexgrad/Kokoro-82M)",
       "licenca_pesos": "Apache-2.0 (uso comercial liberado)",
       "voz": "pf_dora (pt-br)",
-      "fala_rapido": "uv venv --python 3.12 tools/.venv-kokoro && pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install kokoro soundfile",
+      "comando": "cd tools && uv venv --python 3.12 .venv-kokoro && uv pip install --python .venv-kokoro/bin/python torch --index-url https://download.pytorch.org/whl/cpu && uv pip install --python .venv-kokoro/bin/python kokoro soundfile && .venv-kokoro/bin/python gen_voice.py",
       "artefatos": [
         {
           "arquivo": "game/assets/audio/voice/ataque_inimigo.wav",
@@ -170,6 +170,12 @@
           "arquivo": "game/assets/audio/voice/perdida.wav",
           "sha12": "162ce32ad1d8",
           "duracao_s": 1.37,
+          "sample_rate": 24000
+        },
+        {
+          "arquivo": "game/assets/audio/voice/sabotagem.wav",
+          "sha12": "0e0040aeccff",
+          "duracao_s": 2.73,
           "sample_rate": 24000
         },
         {

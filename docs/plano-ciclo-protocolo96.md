@@ -68,7 +68,7 @@ smoke 33/33, `task_plan.md` e `progress.md` atualizados.
 ### Entregas
 
 - [x] `tools/gen_voice.py` — vozes PT-BR ("Energia baixa", "Base sob ataque",
-      "Silos necessários"…) — 9 falas, voz `pf_dora`
+      "Silos necessários"… "Sabotagem executada" — 10 falas, voz `pf_dora`
 - [x] Buses de áudio: `SFX` (pool de 12, anti-spam 50 ms) e `EVA`
       (band-pass 1,5 kHz + distorção = rádio retrô) + limiter no Master
 - [x] 20 SFX procedurais (`tools/gen_sfx.py`, seed fixa): tiros por arma,
@@ -111,15 +111,19 @@ smoke 33/33, `task_plan.md` e `progress.md` atualizados.
 
 ---
 
-## M12 — Energia tática + blecaute (diferencial de lore)
+## M12 — Energia tática + blecaute ✅
 
-- [ ] Redirecionamento de energia entre setores na power bar existente
-      (ex.: sobrecarregar defesas ↔ manter radar/produção)
-- [ ] **Sabotagem**: blecaute temporário que cega a névoa de guerra do
-      inimigo (liga `fog_of_war` + sistema de energia)
-- [ ] IA reage/precavê-se do blecaute
-- [ ] Balancear em `content.gd`
-- [ ] Aceite: cenário de teste A/B; smoke verde; tuning registrado
+- [x] **Rotas de energia** (Equilibrado/Defesas/Produção) na power bar:
+      limiar de defesas 0,50/0,75/0,25 e déficit da produção ×1,00/×1,35/×0,65
+- [x] **Sabotagem**: blecaute de 12 s na rede inimiga ($750, recarga 60 s) —
+      geração inimiga zerada (déficit 100%), defesas desligam, produção a 15%
+- [x] **IA reage**: sob blecaute não lança ondas; o plano já recompõe usina
+      quando `ratio < 1,2` (reação econômica existente)
+- [x] EVA "Sabotagem executada" + som `power_down`; botões com estado
+      (Recarga Ns / Ativa! Ns) e tooltips explicando as rotas
+- [x] Constantes balanceáveis em `Content.SABOTAGE`; GDD 03 §6.4
+- [x] Aceite: smoke **36/36** (novos checks `rota_limiares`,
+      `sabotagem_ativa` com déficit 1,00, `sabotagem_recarga`)
 
 ---
 

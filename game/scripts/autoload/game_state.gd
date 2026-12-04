@@ -28,6 +28,11 @@ var active_player := 0
 var game_finished := false
 
 var elapsed := 0.0
+## M12 — energia tática: rota de prioridade do jogador (0/1/2) e sabotagem.
+var power_route := 0
+var _sab_timer := 0.0
+var _sab_cd := 0.0
+var _sab_target := 1
 
 # ---------------------------------------------------------------------------
 # Dificuldade (GDD 07 §7) + métricas de partida (M9)
@@ -125,6 +130,10 @@ func reset_match() -> void:
 	first_vehicle_at = [-1.0, -1.0]
 	_storage_warn_cd = 0.0
 	_metrics_printed = false
+	# M12: estado de energia tática/sabotagem zerado entre partidas
+	power_route = 0
+	_sab_timer = 0.0
+	_sab_cd = 0.0
 	_match_active = true
 	for i in control_groups.size():
 		control_groups[i] = []
@@ -206,6 +215,8 @@ func select_group(idx: int, additive: bool) -> void:
 func _process(delta: float) -> void:
 	elapsed += delta
 	_storage_warn_cd = maxf(0.0, _storage_warn_cd - delta)
+	_sab_timer = maxf(0.0, _sab_timer - delta)
+	_sab_cd = maxf(0.0, _sab_cd - delta)
 
 
 # ---------------------------------------------------------------------------
@@ -292,6 +303,10 @@ func power_of(pid: int) -> Dictionary:
 				produced += d.power
 			else:
 				consumed += -d.power
+	# M12: blecaute de sabotagem zera a GERAÇÃO do alvo (déficit = 100%;
+	# a demanda continua contando, senão deficit viraria 0 por consumed=0)
+	if sabotaged(pid):
+		produced = 0
 	var available := produced - consumed
 	# ratio: oferta / demanda (>=1.0 = energia ok)
 	var ratio := 1.0
@@ -310,6 +325,14 @@ func power_of(pid: int) -> Dictionary:
 ## Multiplicador de velocidade de produção devido à energia (GDD 03 §6.2).
 func power_speed_mult(pid: int) -> float:
 	var deficit: float = power_of(pid)["deficit"]
+	# M12 — rota de energia do jogador: produção sofre mais (Defesas) ou
+	# menos (Produção) com o mesmo déficit bruto.
+	if pid == HUMAN_PLAYER:
+		match power_route:
+			1:
+				deficit = clampf(deficit * 1.35, 0.0, 1.0)
+			2:
+				deficit = clampf(deficit * 0.65, 0.0, 1.0)
 	if deficit < 0.01:
 		return 1.0
 	if deficit < 0.25:
@@ -321,7 +344,56 @@ func power_speed_mult(pid: int) -> float:
 
 ## Defesas e radar só funcionam com < 50% de déficit (GDD 03 §6.2).
 func has_power(pid: int) -> bool:
-	return power_of(pid)["deficit"] < 0.50
+	var deficit: float = power_of(pid)["deficit"]
+	var limiar := 0.50
+	# M12 — rota de energia: "Defesas" segura até 75%, "Produção" cai aos 25%
+	if pid == HUMAN_PLAYER:
+		match power_route:
+			1:
+				limiar = 0.75
+			2:
+				limiar = 0.25
+	return deficit < limiar
+
+
+# ---------------------------------------------------------------------------
+# M12 — Energia tática: rotas de prioridade e sabotagem de rede
+# ---------------------------------------------------------------------------
+## Cicla a rota de energia do jogador: Equilibrado → Defesas → Produção.
+func cycle_power_route() -> void:
+	set_power_route((power_route + 1) % 3)
+
+
+func set_power_route(route: int) -> void:
+	if route == power_route:
+		return
+	power_route = route
+	power_changed.emit(HUMAN_PLAYER)
+	notify("Energia — prioridade: " + Content.POWER_ROUTES[route], "ok")
+
+
+## True enquanto o `pid` está sob blecaute de sabotagem.
+func sabotaged(pid: int) -> bool:
+	return pid == _sab_target and _sab_timer > 0.0
+
+
+func sabotage_state() -> Dictionary:
+	return {"timer": _sab_timer, "cooldown": _sab_cd}
+
+
+## Sabota a rede do inimigo (M12). Retorna "" em sucesso ou o motivo.
+func try_sabotage() -> String:
+	var s := Content.SABOTAGE
+	if _sab_cd > 0.0:
+		return "Sabotagem em recarga (%d s)" % int(ceil(_sab_cd))
+	if not spend(HUMAN_PLAYER, int(s["cost"])):
+		return "Créditos insuficientes para sabotar (%d)" % int(s["cost"])
+	_sab_timer = float(s["duration"])
+	_sab_cd = float(s["cooldown"])
+	notify("Rede inimiga sabotada! %d s sem energia." % int(s["duration"]), "ok")
+	AudioManager.play_sfx("power_down")
+	AudioManager.play_eva("sabotagem")
+	return ""
 
 
 # ---------------------------------------------------------------------------

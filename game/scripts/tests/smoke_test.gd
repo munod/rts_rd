@@ -19,6 +19,7 @@ var _steps: Array[String] = [
 	"s0d_hud_area",
 	"s1_select", "s1b_groups", "s2_move", "s2b_progress",
 	"s3_build", "s4_wait_build", "s5_place", "s6_sell",
+	"s6b_energy_tactics",
 	"s12_spacing", "s13_evac", "s14_unstuck", "s14b_unstuck_check",
 	"s15_spread_begin", "s15_spread_check",
 	"s16_hold_begin", "s16_hold_cross", "s16_hold_check",
@@ -338,6 +339,48 @@ func s6_sell() -> bool:
 			"antes=" + str(_sell_before) + " agora=" + str(count_now))
 		return true
 	return false
+
+
+# --- M12: energia tática (rotas) + sabotagem de rede --------------------------
+func s6b_energy_tactics() -> bool:
+	# --- rotas de prioridade: invariantes de limiar (Def ≥ Eq ≥ Produção) ---
+	game.set_power_route(0)
+	var base: bool = game.has_power(0)
+	var m0: float = game.power_speed_mult(0)
+	game.set_power_route(1)
+	var up1: bool = game.has_power(0)
+	var m1: float = game.power_speed_mult(0)
+	game.set_power_route(2)
+	var up2: bool = game.has_power(0)
+	var m2: float = game.power_speed_mult(0)
+	game.set_power_route(0)
+	_check("rota_limiares",
+		(not base or up1) and (not up2 or base)
+			and m1 <= m0 + 0.001 and m2 + 0.001 >= m0,
+		"def_base=%s up1=%s up2=%s m=%.2f/%.2f/%.2f" % [
+			str(base), str(up1), str(up2), m0, m1, m2])
+
+	# --- sabotagem: gasta, ativa blecaute e zera a geração inimiga ---
+	var before: int = game.credits_of(0)
+	var cost := int(Content.SABOTAGE["cost"])
+	var reason: String = game.try_sabotage()
+	var d: Dictionary = game.power_of(1)
+	_check("sabotagem_ativa",
+		reason == "" and game.sabotaged(1)
+			and float(d["deficit"]) >= 0.99 and not game.has_power(1)
+			and game.credits_of(0) == before - cost,
+		"reason=%s deficit=%.2f saldo=%d" % [reason, d["deficit"], game.credits_of(0)])
+
+	# --- recarga: segundo uso no mesmo segundo é recusado ---
+	_check("sabotagem_recarga", game.try_sabotage() != "",
+		"segundo uso deve falhar")
+
+	# limpa estado para os próximos testes (vitoria etc.)
+	game._sab_timer = 0.0
+	game._sab_cd = 0.0
+	game.power_route = 0
+	game.refund(0, cost)
+	return true
 
 
 # --- 12: prédio encostado no vizinho é recusado -------------------------------

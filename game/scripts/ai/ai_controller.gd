@@ -290,6 +290,10 @@ func _defense_check() -> void:
 func _attack_waves() -> void:
 	# wave_timer decai em _process (tempo real) — aqui só dispara
 
+	# M12: sob blecaute a IA se recolhe (sem energia para defesa, não ataca)
+	if game.sabotaged(1):
+		return
+
 	if attack_target == Vector2.ZERO:
 		var pbuildings = world.buildings_of(0)
 		if pbuildings.is_empty():

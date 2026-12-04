@@ -93,7 +93,7 @@ Status: **complete**
       `AudioManager` (autoload; pool de 12 vozes, buses `SFX`/`EVA` com
       band-pass+distorção = rádio retrô, limiter no Master);
       **20 SFX procedurais** (`tools/gen_sfx.py`, seed fixa, stdlib);
-      **9 vozes EVA PT-BR** (`tools/gen_voice.py`, Kokoro-82M Apache-2.0);
+      **10 vozes EVA PT-BR** (`tools/gen_voice.py`, Kokoro-82M Apache-2.0);
       loop de ambiente (vento); manifesto **`audio-assets.json`**;
       AudioLDM **recusado** (CC-BY-NC bloqueia publicação)
 - [x] Hooks de áudio: tiro por arma (rifle/canho/fogueto/tesla/chama/garras),
@@ -145,11 +145,25 @@ M13 modo sobrevivência → M14 personalidade das unidades. Changelog em
 - [x] Aceite: `docs/img/gameplay_m11.png`, import 0 erros, smoke 33/33
 Status: **complete**
 
+### M12 — Energia tática + blecaute ✅ (sessão 6)
+- [x] Rotas de energia (Eq/Defesas/Produção): limiar de defesas 0,50/0,75/0,25,
+      déficit da produção ×1,00/×1,35/×0,65 (só jogador; IA equilibrada)
+- [x] Sabotagem: blecaute 12 s na rede inimiga, $750, recarga 60 s —
+      `Content.SABOTAGE`; EVA + som; botões com estado e tooltips
+- [x] IA: não lança ondas sob blecaute; recompõe usina com `ratio < 1,2`
+- [x] GDD 03 §6.4 documenta a mecânica
+- [x] Smoke **36/36** (checks `rota_limiares`, `sabotagem_ativa`,
+      `sabotagem_recarga`)
+- Obs.: o plano original previa "cegar a névoa do inimigo"; como a IA não
+      usa névoa, o blecaute virou **zerar a geração inimiga** (efeito real e
+      observável) — mesma intenção tática, implementação melhor
+Status: **complete**
+
 ## Verificação automatizada
 | Teste | Comando | Status |
 |---|---|---|
 | Import/parse | `godot --headless --import --path game` | ✅ 0 erros |
-| Smoke | `RTS_SMOKE=1 godot --headless --path game` | ✅ 33/33 |
+| Smoke | `RTS_SMOKE=1 godot --headless --path game` | ✅ 36/36 |
 | Simulação 300 s | `RTS_DEBUG=1 godot --headless --path game --quit-after 45000` | ✅ 0 erros, 0 fogo amigo, `[METRICS]` emitido |
 | Simulação por dificuldade | `RTS_DIFFICULTY=easy\|normal\|hard …` | ✅ renda/HP/timing conforme GDD |
 | Repro de combate | `RTS_REPRO_COMBAT=1 godot --headless --path game` | ✅ grava `game/recordings/trace_combat.txt` |

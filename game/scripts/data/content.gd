@@ -7,6 +7,23 @@ const FACTION_ALLIED := "allied"
 const FACTION_SOVIET := "soviet"
 
 # ---------------------------------------------------------------------------
+# M12 — Energia tática: rotas de prioridade e sabotagem de rede
+# ---------------------------------------------------------------------------
+# Rotas: quem NÃO tem energia suficiente perde primeiro. O jogador escolhe
+# o que é sacrificado (só afeta o jogador; a IA segue equilibrada).
+#   0 Equilibrado → limiar de defesas 0,50 · déficit da produção ×1,00
+#   1 Defesas     → limiar de defesas 0,75 · déficit da produção ×1,35
+#   2 Produção    → limiar de defesas 0,25 · déficit da produção ×0,65
+const POWER_ROUTES := ["Equilibrado", "Defesas", "Produção"]
+
+## Sabotagem de rede (blecaute temporário no inimigo — GDD 03 §6.4).
+const SABOTAGE := {
+	"cost": 750,          # créditos por uso
+	"duration": 12.0,     # segundos de blecaute no alvo
+	"cooldown": 60.0,     # segundos de recarga
+}
+
+# ---------------------------------------------------------------------------
 # Matriz de dano: multiplicador por tipo de armadura (GDD 04 §1.3)
 # ---------------------------------------------------------------------------
 const DAMAGE_MATRIX := {
