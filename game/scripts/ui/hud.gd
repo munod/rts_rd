@@ -59,6 +59,9 @@ var _shown_credits := -1.0
 ## M13: controlador da Sobrevivência (main.gd injeta) e seu indicador.
 var survival = null
 var surv_label: Label = null
+## M9: tutorial da primeira partida (dicas contextuais no topo).
+var hints: OnboardingHints = null
+var hint_label: Label = null
 
 
 func _ready() -> void:
@@ -66,7 +69,10 @@ func _ready() -> void:
 	_build_ui()
 	game.notify_requested.connect(_on_notify)
 	game.game_over.connect(_on_game_over)
-	game.selection_changed.connect(func(_s): _refresh(true))
+	game.selection_changed.connect(func(_s):
+		_refresh(true)
+		if hints != null and _s.size() > 0:
+			hints.event("select"))
 	game.building_ready.connect(_on_building_ready)
 
 
@@ -93,6 +99,21 @@ func _build_ui() -> void:
 		surv_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		surv_label.position = Vector2(12, 8)
 		root.add_child(surv_label)
+
+	# M9: dicas de onboarding no topo (primeira partida; ver hints.gd)
+	hint_label = Label.new()
+	hint_label.visible = false
+	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.add_theme_font_size_override("font_size", 15)
+	hint_label.add_theme_color_override("font_color", Color("#FFD54F"))
+	hint_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	hint_label.add_theme_constant_override("outline_size", 5)
+	root.add_child(hint_label)
+	hint_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	hint_label.position = Vector2(0, 34)
+	hints = OnboardingHints.new()
+	hints.setup(hint_label)
 
 	# --- sidebar ---------------------------------------------------------
 	side = Panel.new()
@@ -341,6 +362,8 @@ func _create_unit_buttons() -> void:
 
 func _on_build_pressed(id: String) -> void:
 	AudioManager.play_sfx("ui_click", -6.0)
+	if hints != null:
+		hints.event("build")
 	var ready := build.ready_building(0)
 	if ready == id:
 		input_ctl.resume_place()
@@ -379,6 +402,8 @@ func _on_unit_input(event: InputEvent, id: String) -> void:
 
 # ---------------------------------------------------------------------------
 func _process(delta: float) -> void:
+	if hints != null:
+		hints.tick(delta)
 	# créditos animados: o número rola até o saldo real (juice de economia)
 	var target := float(game.credits_of(0))
 	if _shown_credits < 0.0:
@@ -658,6 +683,12 @@ func _flat(c: Color) -> StyleBoxFlat:
 func _on_notify(text: String, kind: String) -> void:
 	msg_label.text = text
 	msg_timer = 3.0
+	# M9: eventos do tutorial (dica avança quando o jogador faz a ação)
+	if hints != null:
+		if text.begins_with("Attack-move"):
+			hints.event("atkmove")
+		elif text.begins_with("Unidade pronta"):
+			hints.event("unit")
 	match kind:
 		"error":
 			msg_label.add_theme_color_override("font_color", Color("#FF5252"))
@@ -730,6 +761,8 @@ func _go_to_menu() -> void:
 
 func _on_game_over(winner: int) -> void:
 	game_over_panel.visible = true
+	if hints != null:
+		hints.abort()
 	AudioManager.stop_ambience()
 	AudioManager.play_eva("vitoria" if winner == 0 else "derrota")
 	var box := _find_vbox(game_over_panel)
