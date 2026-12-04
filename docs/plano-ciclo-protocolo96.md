@@ -176,8 +176,8 @@ smoke 33/33, `task_plan.md` e `progress.md` atualizados.
 
 - **M9 tuning fino** ✅ — fechado com A/B + `[DIAG-TANK]`: 1º veículo
   Normal 295 → **248 s**, Easy 397 s, Hard 201 s; escada verificada
-  (renda 1804/2577/2973, pressão 638/518/395 s). Resta só a
-  **validação jogável** (playtest humano — sentir o ritmo de cada nível)
+  (renda 1804/2577/2973, pressão 638/518/395 s). **Validação jogável
+  aprovada** em playtest humano (2026-12-04).
 - **Onboarding 60 s** ✅ — `OnboardingHints` (`scripts/ui/hints.gd`):
   5 dicas contextuais no topo que avançam **na ação do jogador** (10 s de
   fallback), salvas em `user://onboarding.cfg`, força com `RTS_HINTS=1`;

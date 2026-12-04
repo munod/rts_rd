@@ -443,6 +443,43 @@ Correção **A + C** (decidida com o usuário):
   alerta **interrompe** bark em andamento (`_eva_current`), fila de alerta
   de no máximo 1.
 
+### ✅ Menu de opções + identidade visual (sessão 7 — pós-playtest)
+Relato: "falta um menu de opções (volumes, efeitos) e um botão no jogo;
+estilizar cursor, menus e HUD — mais identidade".
+
+- **Options** (autoload, `CanvasLayer 50`): volumes **Geral/Efeitos/
+  Vozes(EVA)/Música** (buses reais), **tremor de câmera** (lido em
+  `camera.shake`) e **tela cheia**; persiste em `user://settings.cfg` e
+  aplica no boot. Abre do menu e da partida (pausa a árvore — overlay roda
+  em `PROCESS_MODE_ALWAYS`).
+  - Corrigidos no caminho: `Panel` **não dimensiona filhos** (min 0×0 →
+    `PanelContainer`); `move_child` bloqueado durante `_ready` (→ CanvasLayer
+    com `layer`, sem move); HUD re-aplicava `_flat(PANEL_BG)` por cima da
+    moldura; overlay era Control e ficaria **debaixo** da HUD (CanvasLayer
+    10) e do input (20) em partida.
+- **SpriteCook — 54/60 créditos** (manifesto `spritecook-assets.json` com
+  13 entradas; refs de estilo custam +8 por imagem):
+  - **4 cursores 32×32** (seta/mira/movimento/proibido) — tira pixel-engine
+    de 6 créditos fatiada e aplicada nas **formas nativas** (seta sempre,
+    mira em modo de ataque/posicionamento, proibido onde o prédio não
+    encaixa);
+  - **moldura 9-slice 34×34** aço+vermelho via `UiStyle.frame()`
+    (`StyleBoxTexture`, margens 12 px: cantos nativos, meio estica) em
+    botões do menu, painel de opções, **sidebar e barra inferior**;
+  - **emblema escudo+raio 238×238** no título do menu.
+- **Fix colateral**: `Sabotar $750` estava **clippado** nos 292 px da
+  sidebar → barra de modo em **2 linhas** (Reparar/Vender/Parar ·
+  E:Eq/Sabotar/Opções).
+- **Playtest final aprovado pelo usuário** ("tudo certo"): cursores,
+  molduras, opções com pause e emblema validados em máquina real.
+
+### 🧪 Verificação (opções + identidade)
+| Teste | Resultado |
+|---|---|
+| import + `--check-only` | 0 erros (`CURSOR_NO` → `CURSOR_FORBIDDEN`) |
+| `RTS_SMOKE=1` | **39/39 PASS** |
+| capturas | `menu_framed.png`, `options_framed.png`, `hud_framed.png` (md5 difere do antes) |
+
 ### 🎛️ M9 — tuning fino (sessão 7, continuação)
 
 **Problema:** 1º veículo da IA na Normal em **295 s** (meta GDD 01 §6:
@@ -492,7 +529,9 @@ Escada verificada: 1º veículo 397 > 248 > 201 s; renda 1804 < 2577 <
 | M14 Personalidade | ✅ traços, veterania, barks (+ ajuste A+C pós-playtest) |
 | Onboarding 60 s | ✅ `OnboardingHints` (5 dicas por ação) |
 | M9 tuning fino | ✅ 1º veículo Normal 295 → **248 s** (A/B + `[DIAG-TANK]`); Easy 397 s, Hard 201 s |
-| Validação jogável | ⏳ depende do playtest humano |
+| Validação jogável | ✅ playtest humano aprovado ("tudo parece bom" / "tudo certo") |
+| Opções (volumes/tremor/tela cheia) | ✅ overlay `Options` com pause em partida |
+| Identidade visual (SpriteCook) | ✅ cursores, moldura 9-slice, emblema (54/60 créditos) |
 
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do

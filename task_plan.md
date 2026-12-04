@@ -106,7 +106,7 @@ Status: **complete**
       (sub-bass, drone, arp metálico, hi-hat), bus `Music`, loop nativo PCM16
 Status: **complete**
 
-### M9 — Balanceamento 🟡 (sessão 4 — dificuldades e métricas prontas)
+### M9 — Balanceamento ✅ (sessão 4 — dificuldades/métricas; sessão 7 — tuning)
 - [x] Métricas de partida: `[METRICS]` no fim (`RTS_DEBUG=1`) — renda/min por
       jogador, tempo até o 1º veículo, duração (GameState.print_metrics)
 - [x] **3 dificuldades** (GDD 07 §7): renda ×0,8/1,0/1,15 · HP ×0,9/1,0/1,0 ·
@@ -134,8 +134,10 @@ Status: **complete**
 
       Escada preservada: renda 1804 < 2577 < 2973; passivo dura
       638 > 518 > 395 s. Normal 4,1 min ≈ meta ~3–4 min do GDD 01 §6.
-- [ ] Validação jogável de cada dificuldade (sentir o ritmo) — playtest humano
-Status: **in_progress**
+- [x] Validação jogável de cada dificuldade (sentir o ritmo) — **aprovada em
+      playtest humano (2026-12-04)**: "tudo parece bom" — ritmo das 3
+      dificuldades + opções/cursores/molduras confirmados pelo jogador
+Status: **complete**
 
 ### M10 — Identidade Protocolo 96 ✅ (sessão 6 — 2026-12-03)
 - [x] Nome: título "PROTOCOLO 96" no menu + `config/name` + README + GDD 01/02/03
