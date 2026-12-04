@@ -33,6 +33,11 @@ LINES = {
     "vitoria": "Vitória! A base inimiga foi destruída.",
     "derrota": "Nossa base foi destruída.",
     "sabotagem": "Sabotagem executada. Rede inimiga fora do ar.",
+    # barks das unidades (M14 — personalidade)
+    "bark_sim": "Às ordens.",
+    "bark_move": "Movendo.",
+    "bark_ataque": "Alvo à vista!",
+    "bark_fogo": "Estamos sob fogo!",
 }
 
 VOICE = "pf_dora"   # voz feminina pt-br; ver KPipeline(lang_code='p')

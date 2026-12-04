@@ -25,6 +25,7 @@ var _steps: Array[String] = [
 	"s16_hold_begin", "s16_hold_cross", "s16_hold_check",
 	"s17_facing",
 	"s18_vehicle_begin", "s18_vehicle_check",
+	"s19_personalidade",
 	"s7_victory", "s8_done",
 ]
 var _target_world := Vector2.ZERO
@@ -644,6 +645,34 @@ func s18_vehicle_check() -> bool:
 
 
 # --- 7: condição de vitória ---------------------------------------------------
+# --- M14: personalidade determinística + veterania ----------------------------
+func s19_personalidade() -> bool:
+	var units: Array = main.world.units_of(0)
+	if units.is_empty():
+		_check("personalidade_sem_unidade", false, "nenhuma unidade do jogador")
+		return true
+	var u = units[0]
+	# determinismo: o traço é função pura da seed (spawn_seq, pid)
+	_check("traito_deterministico",
+		u.trait_id == Unit.trait_for(u.spawn_seq, u.owner_id)
+			and u.trait_id >= 0 and u.trait_id <= 2,
+		"seq=%d trait=%d (%s)" % [u.spawn_seq, u.trait_id, Unit.trait_name(u.trait_id)])
+	# veterania: nível 2 = +12% de dano; zera para não vazar nos próximos
+	var m0: float = u.vet_mult()
+	u.vet = 2
+	_check("veterania_bonus",
+		u.vet_mult() > m0 and absf(u.vet_mult() - 1.12) < 0.001,
+		"mult=%.2f (antes %.2f)" % [u.vet_mult(), m0])
+	u.vet = 0
+	# barks: cooldown global existe e é respeitado
+	game.bark("bark_sim")
+	var cd1: float = game._bark_cd
+	game.bark("bark_move")
+	_check("bark_cooldown", cd1 > 0.0 and game._bark_cd <= cd1,
+		"cd=%.2f (2º chamado não deve empilhar)" % game._bark_cd)
+	return true
+
+
 func s7_victory() -> bool:
 	if game.game_finished:
 		_check("condicao_vitoria", false, "jogo já tinha terminado")

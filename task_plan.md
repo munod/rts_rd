@@ -172,11 +172,24 @@ Status: **complete**
       `docs/img/menu_main.png`, smoke 36/36
 Status: **complete**
 
+### M14 — Personalidade das unidades ✅ (sessão 7)
+- [x] Traços por seed determinística (`Unit.trait_for(spawn_seq, pid)`):
+      Cauteloso/Disciplinado/Agressivo como peso em `acquire_target`
+      (só alvo autônomo — comando explícito sempre vence)
+- [x] Veterania: nível a cada 120 s (máx. 3), +6% dano/nível, insígnia
+      dourada + "Veterano ★N" no painel de seleção
+- [x] Barks (4 vozes novas = 14 no total): seleção/move/ataque/sob fogo,
+      cooldown global 1,2 s (`GameState.bark`)
+- [x] HUD exibe o traço ao selecionar (nada escondido)
+- [x] Smoke **39/39** (+3 checks: `traito_deterministico`,
+      `veterania_bonus`, `bark_cooldown`); sim 300 s sem erros
+Status: **complete**
+
 ## Verificação automatizada
 | Teste | Comando | Status |
 |---|---|---|
 | Import/parse | `godot --headless --import --path game` | ✅ 0 erros |
-| Smoke | `RTS_SMOKE=1 godot --headless --path game` | ✅ 36/36 |
+| Smoke | `RTS_SMOKE=1 godot --headless --path game` | ✅ 39/39 |
 | Simulação 300 s | `RTS_DEBUG=1 godot --headless --path game --quit-after 45000` | ✅ 0 erros, 0 fogo amigo, `[METRICS]` emitido |
 | Simulação por dificuldade | `RTS_DIFFICULTY=easy\|normal\|hard …` | ✅ renda/HP/timing conforme GDD |
 | Repro de combate | `RTS_REPRO_COMBAT=1 godot --headless --path game` | ✅ grava `game/recordings/trace_combat.txt` |

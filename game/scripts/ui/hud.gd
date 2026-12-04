@@ -567,6 +567,12 @@ func _refresh_selection() -> void:
 		else:
 			hp_txt = "HP %d/%d  ·  Energia %+d" % [int(e.hp), int(e.def.max_hp), e.def.power]
 		l2.text = "%s\n%s" % [e.def.display_name, hp_txt]
+		# M14: traço e veterania visíveis (nunca escondido do jogador)
+		if e.has_method("is_unit") and e.is_unit():
+			var extra := "\nTraço: %s" % Unit.trait_name(e.trait_id)
+			if e.vet > 0:
+				extra += "  ·  Veterano %s" % "★".repeat(e.vet)
+			l2.text += extra
 		l2.add_theme_font_size_override("font_size", 16)
 		sel_box.add_child(l2)
 		var bar := HBoxContainer.new()

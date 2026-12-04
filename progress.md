@@ -405,10 +405,44 @@ episódios de órbita 7,2 → 4,5 (**−37%**).
 | partida completa `RTS_SURVIVAL=1` (60k frames) | ondas 1–3 nasceram, combate na base, **derrota do jogador passivo aos 157 s** (caminho "fim" exercitado), 0 erros |
 | auto-teste `RTS_SURVIVAL=1 RTS_SURVTEST=1` | `[SVTEST] RESULTADO wave=3 score=510 dmg=1.00 spd=1.00 pow=100` — ciclo onda→limpa→upgrade→próxima funcionou (upgrades `credits` e `power` sorteados e aplicados) |
 
-### ⏳ Próximo (M14 — Personalidade das unidades)
-Veterania (XP + insígnia), barks (usa a base de áudio do M8) e 2–3 traços
-leves por seed determinística (só pesos em modo autônomo; comando explícito
-sempre vence). Depois: M9 tuning fino + onboarding 60 s (paralelo).
+## Sessão 7 — 2026-12-04 (M14 e fechamento do ciclo)
+
+### ✅ M14 — Personalidade das unidades
+- **Traços determinísticos** (`Unit.trait_for(spawn_seq, pid)` — função pura,
+  mesma seed → mesmo traço): **Cauteloso** ×0,78 · **Disciplinado** neutro ·
+  **Agressivo** ×1,3 na prioridade de alvo — aplicados **só** em
+  `world.acquire_target` (alvo autônomo); ordem explícita de ataque não
+  passa por lá, então **comando do jogador sempre vence**.
+- **Veterania**: 1 nível a cada 120 s vivos (máx. 3) → +6% dano/nível
+  (hook em `perform_attack`), insígnia dourada acima da barra de HP,
+  "Veterano ★N" no painel de seleção e aviso "Veterano ★N — <unidade>".
+- **Barks** (4 vozes novas com Kokoro → 14 no total): "Às ordens."
+  (seleção de unidade única), "Movendo.", "Alvo à vista!" (move/attack-move
+  e ataque), "Estamos sob fogo!" (dano) — todos via bus EVA com
+  **cooldown global de 1,2 s** (`GameState.bark`) para formação não virar
+  rajada de falas.
+- **Transparência**: HUD mostra "Traço: Cauteloso/Disciplinado/Agressivo"
+  ao selecionar — nada de traço escondido.
+
+### 🧪 Verificação (M14)
+| Teste | Resultado |
+|---|---|
+| import + `--check-only` | 0 erros |
+| `RTS_SMOKE=1` | **39/39 PASS** — `traito_deterministico` (seq=0 → Cauteloso, função pura recalculada), `veterania_bonus` (vet 2 → ×1,12), `bark_cooldown` (2ª fala não empilha) |
+| sim 300 s (`RTS_DEBUG`) | 0 erros |
+| manifesto | `audio-assets.json`: 20 SFX + 14 vozes |
+
+### 🏁 Fim do ciclo "Protocolo 96"
+| Entrega | Estado |
+|---|---|
+| M10 Identidade | ✅ nome, intro de 1956, Ígneo, GDD |
+| M8 Áudio + VFX | ✅ pipeline local (Kokoro + procedural), 20 SFX, 14 vozes, fumaça/decals |
+| M11 QoL + juice | ✅ fila, tooltips, névoa suave, sombras, shake, créditos animados |
+| M12 Energia tática | ✅ rotas + sabotagem (blecaute), IA reage |
+| M13 Sobrevivência | ✅ ondas + upgrades 3-de-5, menu 2 modos |
+| M14 Personalidade | ✅ traços, veterania, barks |
+| M9 tuning fino | ⏳ paralelo (pendente) |
+| Onboarding 60 s / trilha | ⏳ pendentes |
 
 ## Ambiente
 - `godot --version` → 4.7.2.stable.mono oficial (**nesta máquina o binário do

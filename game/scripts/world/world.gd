@@ -15,6 +15,8 @@ var ore_layer := OreLayer.new()
 var ghost := GhostLayer.new()
 
 var game = null
+## Contador de nascimento de unidades (seed da personalidade — M14).
+var spawn_seq := 0
 var rng := RandomNumberGenerator.new()
 ## Câmera da partida (main.gd) — para o screen shake nas mortes (M11).
 var camera = null
@@ -277,6 +279,10 @@ func spawn_unit(unit_id: String, pid: int, cell: Vector2i, silent := false) -> U
 			return null
 	var u := Unit.create(unit_id, pid, self, game)
 	add_child(u)
+	# M14: seed de nascimento determinística → traço da unidade
+	u.spawn_seq = spawn_seq
+	spawn_seq += 1
+	u.trait_id = Unit.trait_for(u.spawn_seq, pid)
 	u.position = grid.center(cell)
 	u.home_pos = u.position
 	units.append(u)
@@ -682,6 +688,15 @@ func acquire_target(entity) -> Node2D:
 		if c.has_method("is_building") and c.is_building() and c.def.is_defense:
 			if entity.has_method("is_unit") and entity.is_unit():
 				score *= 0.8
+		# M14 — traço da unidade como peso na prioridade de alvo. Só vale
+		# aqui (alvo autônomo): ordem explícita de ataque não passa por este
+		# caminho — comando do jogador sempre vence.
+		if entity.has_method("is_unit") and entity.is_unit():
+			match entity.trait_id:
+				0:   # cauteloso: engaja menos ameaças à distância
+					score *= 0.78
+				2:   # agressivo: prioriza quem pode bater de volta
+					score *= 1.3 if threat >= 2.5 else 1.05
 		if score > best_score:
 			best_score = score
 			best = c
@@ -717,6 +732,9 @@ func perform_attack(attacker, target, weapon: String, damage: float, splash: flo
 	# M13: bônus de dano dos upgrades da Sobrevivência
 	if attacker.owner_id == 0 and game.surv_damage != 1.0:
 		damage *= game.surv_damage
+	# M14: veterania de quem atira (+6% por nível)
+	if attacker.has_method("vet_mult"):
+		damage *= attacker.vet_mult()
 
 	target.take_damage(damage, weapon, attacker)
 

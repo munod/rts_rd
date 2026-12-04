@@ -150,14 +150,23 @@ smoke 33/33, `task_plan.md` e `progress.md` atualizados.
 
 ---
 
-## M14 — Personalidade das unidades
+## M14 — Personalidade das unidades ✅
 
-- [ ] **Veterania**: XP por sobrevivência → bônus leve + insígnia visual
-- [ ] **Barks** curtos (selecionar/mover/atacar/dano) — usa a base do M8
-- [ ] **2–3 traços leves por seed determinística** (agressivo/cauteloso/
-      disciplinado) só como pesos em prioridade de alvo em modo autônomo
-- [ ] Regra inegociável: **comando explícito sempre vence** a personalidade
-- [ ] Aceite: determinístico entre execuções; HUD mostra o traço quando ativo
+- [x] **Traços determinísticos** (seed `spawn_seq`+pid, `Unit.trait_for`):
+      Cauteloso (×0,78 na prioridade de alvo autônomo) · Disciplinado (neutro)
+      · Agressivo (×1,3 em ameaças que podem revidar) — **só no alvo
+      autônomo** (`acquire_target`); ordem explícita não passa por lá
+- [x] **Veterania**: 1 nível a cada 120 s vivos (máx. 3), +6% de dano por
+      nível (hook em `perform_attack`), insígnia dourada acima da barra de HP
+      e "Veterano ★N" no painel de seleção
+- [x] **Barks** (Kokoro, via bus EVA): "Às ordens." (seleção), "Movendo."
+      (move), "Alvo à vista!" (ataque/attack-move), "Estamos sob fogo!"
+      (dano) — cooldown global de 1,2 s em `GameState.bark()`
+- [x] HUD mostra **Traço: …** sempre que uma unidade é selecionada
+      (nada escondido do jogador)
+- [x] Aceite: smoke **39/39** com `traito_deterministico` (função pura
+      recalculada = mesmo traço), `veterania_bonus` (vet 2 → ×1,12) e
+      `bark_cooldown` (2ª fala não empilha)
 
 ---
 

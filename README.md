@@ -121,7 +121,7 @@ muda o jogo sem tocar em lógica.
 | `RTS_MENU_PAGE=main` | abre o menu sem a intro — 2 modos visíveis (capturas) |
 | `RTS_SURVIVAL=1 …` | partida no **modo Sobrevivência** (ondas + upgrades) fora do menu |
 | `RTS_SURVIVAL=1 RTS_SURVTEST=1 …` | auto-teste: limpa as ondas na hora, aplica upgrades e fecha com `[SVTEST] RESULTADO` |
-| `RTS_SMOKE=1 …` | roda a suíte de testes (36 verificações) e fecha |
+| `RTS_SMOKE=1 …` | roda a suíte de testes (39 verificações) e fecha |
 | `--write-movie <arq>.avi --fixed-fps 60` | grava vídeo determinístico (movie maker do Godot); converter com `ffmpeg -i a.avi -c:v libx264 a.mp4` |
 
 Análise do traço (Python, sem dependências externas):

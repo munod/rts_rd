@@ -47,6 +47,31 @@ var _face_timer := 0.0
 var _goal_dist := INF
 var _msg_cd := 0.0
 var _smoke_t := 0.0
+## M14 — personalidade determinística (seed = spawn_seq + pid, reprodutível
+## em replays/testes) e veterania por sobrevivência.
+var spawn_seq := 0
+var trait_id := 1     # 0 cauteloso · 1 disciplinado · 2 agressivo
+var vet := 0          # 0..3 níveis
+var _vet_time := 0.0
+
+
+## Traço determinístico a partir da seed de nascimento (M14).
+static func trait_for(seq: int, pid: int) -> int:
+	return absi(hash(seq * 31 + pid)) % 3
+
+
+static func trait_name(id: int) -> String:
+	match id:
+		0:
+			return "Cauteloso"
+		2:
+			return "Agressivo"
+	return "Disciplinado"
+
+
+## Bônus de veterania: +6% de dano por nível (máx. 3 → +18%).
+func vet_mult() -> float:
+	return 1.0 + 0.06 * float(vet)
 ## a unidade parou para lutar SAINDO de um attack-move: quando o combate
 ## acabar, retoma o caminho até `move_target` em vez de virar IDLE
 var _resume_atkmove := false
@@ -153,6 +178,8 @@ func sel_color() -> Color:
 func order_move(pos: Vector2) -> void:
 	if not alive():
 		return
+	if owner_id == 0 and game != null:
+		game.bark("bark_move")
 	PathLog.event("ORDER_MOVE", self, "para=(%d,%d)" % [int(pos.x), int(pos.y)], 0.0)
 	_retries = 0
 	_resume_atkmove = false
@@ -166,6 +193,8 @@ func order_move(pos: Vector2) -> void:
 func order_attack_move(pos: Vector2) -> void:
 	if not alive():
 		return
+	if owner_id == 0 and game != null:
+		game.bark("bark_ataque")
 	PathLog.event("ORDER_ATKMOVE", self, "para=(%d,%d)" % [int(pos.x), int(pos.y)], 0.0)
 	_retries = 0
 	_resume_atkmove = false
@@ -179,6 +208,8 @@ func order_attack_move(pos: Vector2) -> void:
 func order_attack(target: Node2D) -> void:
 	if not alive():
 		return
+	if owner_id == 0 and game != null:
+		game.bark("bark_ataque")
 	PathLog.event("ORDER_ATK", self, "alvo=" + (target.def.id if target != null and target.has_method("is_unit") else "?"), 0.0)
 	_retries = 0
 	_resume_atkmove = false
@@ -235,6 +266,14 @@ func _physics_process(delta: float) -> void:
 			and world != null and world.fx != null and _smoke_t <= 0.0:
 		_smoke_t = 0.45
 		world.fx.spawn("smoke", position, 1.2)
+
+	# M14: veterania por sobrevivência (1 nível a cada 120 s, máx. 3)
+	_vet_time += delta
+	var nv := mini(3, int(_vet_time / 120.0))
+	if nv > vet:
+		vet = nv
+		if owner_id == 0 and game != null:
+			game.notify("Veterano ★%d — %s" % [vet, def.display_name], "ok")
 
 	match state:
 		S.HARVEST:
@@ -730,6 +769,9 @@ func _apply_separation(_delta: float) -> void:
 func take_damage(amount: float, weapon: String, attacker: Node2D) -> void:
 	if not alive():
 		return
+	# M14: bark "sob fogo" (cooldown global em GameState — só jogador)
+	if owner_id == 0 and game != null:
+		game.bark("bark_fogo")
 	var mult := Content.multiplier(weapon, def.armor)
 	if OS.get_environment("RTS_DEBUG") == "1":
 		var who := "null"
@@ -966,6 +1008,13 @@ func _draw() -> void:
 		var ratio := clampf(hp / def.max_hp, 0.0, 1.0)
 		var hcol := Color("#4CAF50") if ratio > 0.5 else (Color("#FFC107") if ratio > 0.25 else Color("#F44336"))
 		draw_rect(Rect2(-w * 0.5, y, w * ratio, 3.0), hcol, true)
+
+	# M14: insígnia de veterania (1–3 estrelas douradas acima da barra de HP)
+	if vet > 0:
+		var sy := -vis_r - 12.0
+		for i in vet:
+			var sx := float(vet - 1 - i * 2) * 3.0
+			draw_circle(Vector2(sx, sy), 1.8, Color(1.0, 0.84, 0.32, 0.95))
 
 	# carga do coletor
 	if def.harvests and cargo > 0:

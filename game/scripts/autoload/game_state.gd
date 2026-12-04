@@ -33,6 +33,7 @@ var power_route := 0
 var _sab_timer := 0.0
 var _sab_cd := 0.0
 var _sab_target := 1
+var _bark_cd := 0.0
 ## M13 — modo de partida (menu define antes de iniciar) e estado da
 ## Sobrevivência (ondas, pontuação e upgrades acumulativos).
 var mode := "skirmish"
@@ -142,6 +143,7 @@ func reset_match() -> void:
 	power_route = 0
 	_sab_timer = 0.0
 	_sab_cd = 0.0
+	_bark_cd = 0.0
 	# M13: estado da Sobrevivência zerado (o mode é do menu, não zera aqui)
 	surv_wave = 0
 	surv_score = 0
@@ -231,6 +233,16 @@ func _process(delta: float) -> void:
 	_storage_warn_cd = maxf(0.0, _storage_warn_cd - delta)
 	_sab_timer = maxf(0.0, _sab_timer - delta)
 	_sab_cd = maxf(0.0, _sab_cd - delta)
+	_bark_cd = maxf(0.0, _bark_cd - delta)
+
+
+## M14 — fala curta de unidade ("barks"). Cooldown global: uma formação de
+## 10 unidades não dispara 10 falas — só a primeira manda.
+func bark(id: String) -> void:
+	if _bark_cd > 0.0 or game_finished:
+		return
+	_bark_cd = 1.2
+	AudioManager.play_eva(id)
 
 
 # ---------------------------------------------------------------------------
@@ -499,6 +511,10 @@ func set_selection(items: Array) -> void:
 	selection_changed.emit(selection)
 	if not selection.is_empty():
 		AudioManager.play_sfx("ui_select", -6.0)
+		# M14: bark de resposta ao selecionar uma unidade única (jogador)
+		if selection.size() == 1 and selection[0].has_method("is_unit") \
+				and selection[0].owner_id == 0:
+			bark("bark_sim")
 
 
 func clear_selection() -> void:

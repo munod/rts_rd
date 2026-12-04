@@ -29,6 +29,10 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
   Produção) na power bar, **sabotagem de rede** com blecaute de 12 s na IA
   ($750, recarga 60 s), IA que se recolhe sob blecaute, GDD 03 §6.4 e
   voice-line da EVA "Sabotagem executada"
+- **Personalidade das unidades (M14):** traços determinísticos
+  (Cauteloso/Disciplinado/Agressivo) como peso em alvo autônomo, veterania
+  com insígnia (+6% dano/nível) e 4 barks de unidade (seleção/move/ataque/
+  sob fogo) com cooldown global
 - **Modo Sobrevivência (M13):** ondas crescentes da borda leste, escolha de
   upgrade 3-de-5 entre ondas (dano/velocidade/energia/créditos/reparo),
   HUD de status, pontuação e botão no menu — testável de ponta a ponta com
@@ -41,7 +45,7 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ### Planejado (restante do ciclo)
 
 Ver [`docs/plano-ciclo-protocolo96.md`](docs/plano-ciclo-protocolo96.md):
-M14 personalidade das unidades · trilha (música) · M9 tuning fino.
+trilha (música) · M9 tuning fino das dificuldades · onboarding 60 s.
 
 ## [0.1.0] — 2026-12-03
 
