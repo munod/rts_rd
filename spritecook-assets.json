@@ -25,6 +25,54 @@
       "asset_id": "b60e23b8-584b-4875-bfbe-ff9da349e76b",
       "sha12": "1a590707faf5",
       "label": "tile de rocha sem emenda"
+    },
+    {
+      "asset_id": "ff50fbc7-b0a8-430c-ba2e-b48c55308e67",
+      "sha12": "9d99575e1d55",
+      "label": "cursor seta (fatiado da tira 128x32, pixel-engine v1, 6 cr)",
+      "arquivo": "game/assets/ui/cursors/arrow.png"
+    },
+    {
+      "asset_id": "ff50fbc7-b0a8-430c-ba2e-b48c55308e67",
+      "sha12": "8f8aafa12ef5",
+      "label": "cursor mira (mesma tira)",
+      "arquivo": "game/assets/ui/cursors/target.png"
+    },
+    {
+      "asset_id": "ff50fbc7-b0a8-430c-ba2e-b48c55308e67",
+      "sha12": "4c4700aabcd2",
+      "label": "cursor movimento (mesma tira)",
+      "arquivo": "game/assets/ui/cursors/move.png"
+    },
+    {
+      "asset_id": "ff50fbc7-b0a8-430c-ba2e-b48c55308e67",
+      "sha12": "ff40b46d7875",
+      "label": "cursor proibido (mesma tira)",
+      "arquivo": "game/assets/ui/cursors/blocked.png"
+    },
+    {
+      "asset_id": "6dcc673c-3a57-4f99-b61c-e30cf3726170",
+      "sha12": "d9d03eca26b7",
+      "label": "moldura 9-slice 34x34 (sunburst, 24 cr c/ refs de estilo)",
+      "arquivo": "game/assets/ui/panel_frame.png"
+    },
+    {
+      "asset_id": "6dcc673c-3a57-4f99-b61c-e30cf3726170",
+      "sha12": "38ed25b84dd7",
+      "label": "moldura assada sobre fundo #101116 (gerado local)",
+      "arquivo": "game/assets/ui/panel_bg.png"
+    },
+    {
+      "asset_id": "6dcc673c-3a57-4f99-b61c-e30cf3726170",
+      "sha12": "6254a8e37f54",
+      "label": "moldura assada sobre #1A1D24 (gerado local)",
+      "arquivo": "game/assets/ui/panel_hover.png"
+    },
+    {
+      "asset_id": "092fe0fd-7f4a-411c-8951-4a6e639023fe",
+      "sha12": "48099d61e3ba",
+      "label": "emblema escudo+raio 238x238 (sunburst, 24 cr c/ refs)",
+      "arquivo": "game/assets/ui/emblem.png"
     }
   ]
 }

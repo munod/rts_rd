@@ -128,7 +128,7 @@ func _build_ui() -> void:
 	side.offset_top = 0.0
 	side.offset_bottom = 0.0
 	side.clip_contents = true
-	side.add_theme_stylebox_override("panel", _flat(PANEL_BG))
+	side.add_theme_stylebox_override("panel", UiStyle.frame())
 
 	side_box = VBoxContainer.new()
 	side_box.add_theme_constant_override("separation", 4)
@@ -265,7 +265,7 @@ func _build_ui() -> void:
 	bottom.offset_right = -SIDEBAR_W
 	bottom.offset_top = -BOTTOM_H
 	bottom.offset_bottom = 0.0
-	bottom.add_theme_stylebox_override("panel", _flat(PANEL_BG))
+	bottom.add_theme_stylebox_override("panel", UiStyle.frame())
 
 	sel_box = VBoxContainer.new()
 	bottom.add_child(sel_box)

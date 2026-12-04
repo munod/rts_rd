@@ -16,6 +16,7 @@ var drag_active := false
 var drag_start_screen := Vector2.ZERO
 var drag_current_screen := Vector2.ZERO
 var pending_building := ""
+var _cursor_shape := -1   # última forma de cursor aplicada (M14/identidade)
 var place_dismissed := false
 
 ## Override da posição do mouse (usado por testes automatizados; INF = desativado).
@@ -31,6 +32,21 @@ func _ready() -> void:
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.draw.connect(_draw_overlay)
 	add_child(overlay)
+	# cursores do Protocolo 96 (SpriteCook) nas formas nativas do Godot:
+	# seta normal, mira (modo ataque/posicionamento) e proibido (local inválido)
+	if DisplayServer.get_name() != "headless":
+		Input.set_custom_mouse_cursor(
+			preload("res://assets/ui/cursors/arrow.png") as Texture2D,
+			Input.CURSOR_ARROW, Vector2(2, 1))
+		Input.set_custom_mouse_cursor(
+			preload("res://assets/ui/cursors/target.png") as Texture2D,
+			Input.CURSOR_CROSS, Vector2(16, 16))
+		Input.set_custom_mouse_cursor(
+			preload("res://assets/ui/cursors/blocked.png") as Texture2D,
+			Input.CURSOR_FORBIDDEN, Vector2(16, 16))
+		Input.set_custom_mouse_cursor(
+			preload("res://assets/ui/cursors/move.png") as Texture2D,
+			Input.CURSOR_MOVE, Vector2(16, 16))
 
 
 func world_mouse() -> Vector2:
@@ -55,6 +71,8 @@ func _process(_delta: float) -> void:
 		mode = Mode.NORMAL
 		place_dismissed = false
 
+	_atualiza_cursor()
+
 	if mode == Mode.PLACE:
 		world.ghost.origin = world.grid.cell_of(world_mouse())
 		world.ghost.id = pending_building
@@ -75,6 +93,24 @@ func resume_place() -> void:
 	if ready != "":
 		pending_building = ready
 		mode = Mode.PLACE
+
+
+## Cursor contextual (identidade Protocolo 96): seta normal; mira em modo
+## de ataque/posicionamento; proibido onde o prédio não encaixa.
+func _atualiza_cursor() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var shape := Input.CURSOR_ARROW
+	if pending_building != "":
+		shape = Input.CURSOR_CROSS
+		var cell: Vector2i = world.grid.cell_of(world_mouse())
+		if not world.can_place(pending_building, cell, 0):
+			shape = Input.CURSOR_FORBIDDEN
+	elif mode != Mode.NORMAL:
+		shape = Input.CURSOR_CROSS
+	if shape != _cursor_shape:
+		_cursor_shape = shape
+		Input.set_default_cursor_shape(shape)
 
 
 func set_mode(m: int) -> void:

@@ -1,11 +1,12 @@
-extends Control
+extends CanvasLayer
 class_name OptionsMenuInstance
 ## Overlay de OPÇÕES (autoload `Options`): volumes por bus (Geral/Efeitos/
 ## Vozes/Música), tremor de câmera e tela cheia. Persiste em
-## `user://settings.cfg`, aplica na hora e relê no boot.
+## `user://settings.cfg`, aplica no boot e relê ao abrir.
 ##
-## Abre do menu principal e de dentro da partida (botão "Opções" da barra de
-## modo). Em partida pausa a árvore (o overlay roda em PROCESS_MODE_ALWAYS).
+## É um CanvasLayer (não Control) de propósito: a HUD fica em CanvasLayer 10
+## e o input em 20 — um Control simples desenharia DEBAIXO deles em partida.
+## layer 50 garante o topo no menu e em jogo. Em partida, pausa a árvore.
 
 const PATH := "user://settings.cfg"
 const BUSSES := [
@@ -18,8 +19,9 @@ const BUSSES := [
 ## Estado global lido por outros (ex.: camera_rts.shake).
 static var shake := true
 
+var _root: Control = null
 var _rows: VBoxContainer = null
-var _sliders: Dictionary = {}   # nome do bus -> HSlider
+var _sliders: Dictionary = {}   # nome do bus -> {slider, pct}
 var _shake_box: CheckButton = null
 var _fs_box: CheckButton = null
 var _opened := false
@@ -27,11 +29,13 @@ var _opened := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer = 50
 	visible = false
+	_root = Control.new()
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_root)
 	_build()
-	# aplica o salvo no boot (buses já existem — AudioManager._ready roda
-	# antes dos autoloads seguintes; garantimos aqui também)
 	apply_saved()
 
 
@@ -61,21 +65,11 @@ static func _set_bus(bus: String, linear: float) -> void:
 
 
 func open() -> void:
-	# autoload nasce antes da cena: mover para o fim desenha por cima
-	# (call_deferred: a cena ainda está montando filhos neste ponto)
-	_move_on_top.call_deferred()
 	_refresh_values()
 	visible = true
 	_opened = true
 	if _in_match():
 		get_tree().paused = true
-
-
-
-
-func _move_on_top() -> void:
-	var root := get_tree().root
-	root.move_child(self, root.get_child_count() - 1)
 
 
 func close() -> void:
@@ -96,24 +90,15 @@ func _build() -> void:
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.6)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(dim)
+	_root.add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	_root.add_child(center)
 
 	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#101116")
-	sb.set_corner_radius_all(6)
-	sb.border_color = Color("#C63A32")
-	sb.set_border_width_all(2)
-	sb.content_margin_left = 24.0
-	sb.content_margin_right = 24.0
-	sb.content_margin_top = 18.0
-	sb.content_margin_bottom = 18.0
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.add_theme_stylebox_override("panel", UiStyle.frame())
 	center.add_child(panel)
 
 	var box := VBoxContainer.new()
@@ -135,25 +120,28 @@ func _build() -> void:
 		_add_slider(entry[0], entry[1])
 
 	box.add_child(HSeparator.new())
-	_shake_box = _add_check("Tremor de câmera (screen shake)",
-		OptionsMenuInstance.shake,
-		func(on): OptionsMenuInstance.shake = on; _save("video", "shake", on))
+	_shake_box = _add_check("Tremor de câmera (screen shake)", shake,
+		func(on):
+			shake = on
+			_save("video", "shake", on))
 	box.add_child(_shake_box)
 
 	_fs_box = _add_check("Tela cheia", _is_fullscreen(),
-		func(on): _set_fullscreen(on); _save("video", "fullscreen", on))
+		func(on):
+			_set_fullscreen(on)
+			_save("video", "fullscreen", on))
 	box.add_child(_fs_box)
 
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)
 	box.add_child(gap)
 
-	var close := Button.new()
-	close.text = "Fechar"
-	close.custom_minimum_size = Vector2(360, 44)
-	close.add_theme_font_size_override("font_size", 18)
-	close.pressed.connect(close_menu)
-	box.add_child(close)
+	var close_btn := Button.new()
+	close_btn.text = "Fechar"
+	close_btn.custom_minimum_size = Vector2(360, 44)
+	close_btn.add_theme_font_size_override("font_size", 18)
+	close_btn.pressed.connect(close)
+	box.add_child(close_btn)
 
 
 func _add_slider(bus: String, label: String) -> void:
@@ -205,13 +193,9 @@ func _refresh_values() -> void:
 		s.set_value_no_signal(v)
 		pct.text = "%d%%" % int(v)
 	if _shake_box != null:
-		_shake_box.set_pressed_no_signal(OptionsMenuInstance.shake)
+		_shake_box.set_pressed_no_signal(shake)
 	if _fs_box != null:
 		_fs_box.set_pressed_no_signal(_is_fullscreen())
-
-
-func close_menu() -> void:
-	close()
 
 
 # ---------------------------------------------------------------------------

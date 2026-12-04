@@ -37,6 +37,10 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
   tremor de câmera e tela cheia — persiste em `user://settings.cfg`, aplica no
   boot; acessível do menu (**Opções**) e da partida (2ª linha da barra de
   modo, que também corrigiu o clipping do botão Sabotar)
+- **Identidade visual (SpriteCook, 54 de 60 créditos):** 4 cursores
+  (seta/mira/movimento/proibido) nas formas nativas do Godot, moldura
+  9-slice aço+vermelho (`UiStyle.frame()`) em botões do menu, painel de
+  opções, sidebar e barra inferior, e emblema escudo+raio no menu
 - **Onboarding de 60 s (M9):** 5 dicas contextuais que avançam quando o
   jogador faz a ação (10 s de fallback), salvas em `user://onboarding.cfg`
 - **Trilha (M8):** loop procedural escuro de 19,2 s em Am

@@ -130,6 +130,18 @@ func _build() -> void:
 	box.add_theme_constant_override("separation", 18)
 	center.add_child(box)
 
+	# emblema do Protocolo 96 (SpriteCook — escudo + raio)
+	var emblem := TextureRect.new()
+	var etex := load("res://assets/ui/emblem.png") as Texture2D
+	if etex != null:
+		emblem.texture = etex
+		emblem.custom_minimum_size = Vector2(84, 84)
+		emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		emblem.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(emblem)
+
 	var title := Label.new()
 	title.text = "PROTOCOLO 96"
 	title.add_theme_font_size_override("font_size", 56)
@@ -297,16 +309,10 @@ func _button(text: String, w := 340.0, h := 52.0) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(w, h)
 	b.add_theme_font_size_override("font_size", 20)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = PANEL
-	sb.set_corner_radius_all(6)
-	sb.border_color = BLUE
-	sb.set_border_width_all(1)
-	b.add_theme_stylebox_override("normal", sb)
-	var hov := (sb.duplicate() as StyleBoxFlat)
-	hov.bg_color = Color("#1A1D24")
-	b.add_theme_stylebox_override("hover", hov)
-	var press := (sb.duplicate() as StyleBoxFlat)
+	b.add_theme_stylebox_override("normal", UiStyle.frame())
+	b.add_theme_stylebox_override("hover", UiStyle.frame(true))
+	var press := StyleBoxFlat.new()   # pressionado: azul chapado (transitório)
 	press.bg_color = BLUE
+	press.set_corner_radius_all(6)
 	b.add_theme_stylebox_override("pressed", press)
 	return b
